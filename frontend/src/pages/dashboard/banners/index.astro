@@ -115,11 +115,12 @@ import DashboardLayout from '../../../layouts/DashboardLayout.astro';
             <div class="form-group mt-4">
               <label class="form-label" for="banner-placement">Posisi di Situs</label>
               <select id="banner-placement" class="form-input">
-                <option value="kanan">Samping kanan beranda (vertikal)</option>
+                <option value="header">Header — semua halaman (lebar, pendek)</option>
+                <option value="konten">Di dalam isi berita (di antara paragraf)</option>
+                <option value="carousel">Carousel samping — beberapa gambar bergantian</option>
+                <option value="kanan">Samping kanan (vertikal)</option>
                 <option value="kiri">Samping kiri beranda (vertikal)</option>
-                <option value="tengah">Tengah beranda, di bawah berita utama (lebar)</option>
-                <option value="header">Header semua halaman (lebar, pendek)</option>
-                <option value="carousel">Carousel samping (beberapa gambar bergantian)</option>
+                <option value="tengah">Lebar — beranda, kategori, bawah berita</option>
               </select>
               <p class="form-hint" id="placement-hint"></p>
             </div>
@@ -131,7 +132,7 @@ import DashboardLayout from '../../../layouts/DashboardLayout.astro';
                 <label class="btn btn-outline btn-sm mobile-upload">Unggah<input type="file" id="mobile-file-input" accept="image/png,image/jpeg,image/webp" class="file-hidden" /></label>
               </div>
               <img id="mobile-preview" class="mobile-preview" alt="" hidden />
-              <p class="form-hint">Banner header yang lebar akan terlalu kecil di HP. Isi versi HP (mis. 640×200) agar tetap terbaca.</p>
+              <p class="form-hint">Banner yang lebar akan terlalu kecil di HP. Isi versi HP (mis. 640×200) agar tetap terbaca.</p>
             </div>
 
             <div class="form-check mt-4">
@@ -193,6 +194,7 @@ import DashboardLayout from '../../../layouts/DashboardLayout.astro';
           <option value="kiri">Samping kiri</option>
           <option value="tengah">Tengah beranda</option>
           <option value="header">Header</option>
+          <option value="konten">Isi berita</option>
           <option value="carousel">Carousel samping</option>
         </select>
       </td>
@@ -793,11 +795,12 @@ import DashboardLayout from '../../../layouts/DashboardLayout.astro';
   let images: string[] = [];
 
   const HINTS: Record<string, string> = {
-    kanan: 'Kolom samping kanan beranda. Gambar tegak/vertikal paling pas.',
+    kanan: 'Kolom samping kanan di beranda, halaman berita, kategori, dan pencarian. Gambar tegak/vertikal paling pas.',
     kiri: 'Kolom samping kiri beranda. Gambar tegak/vertikal paling pas.',
-    tengah: 'Di bawah berita utama beranda. Gambar lebar (mis. 1200×300).',
+    tengah: 'Lebar: di bawah berita utama beranda, di atas daftar berita kategori, dan di bawah isi setiap berita. Gambar lebar (mis. 1200×300).',
     header: 'Di kepala semua halaman, sebelah logo. Gambar sangat lebar (mis. 1970×194). Beberapa poster header akan tampil bergantian.',
-    carousel: 'Di atas kolom samping beranda dan halaman berita, bergeser otomatis. Pilih semua gambar sekaligus (mis. 5 gambar 1000×1600); urutan tampil sesuai urutan unggah.',
+    carousel: 'Paling atas kolom samping di beranda, halaman berita, kategori, dan pencarian; bergeser otomatis. Pilih semua gambar sekaligus (mis. 5 gambar 1000×1600); urutan tampil sesuai urutan unggah.',
+    konten: 'Diselipkan di dalam isi setiap berita: setelah paragraf ke-6 lalu tiap 8 paragraf (maks. 3 iklan, bergiliran bila lebih dari satu). Gambar lebar (mis. 728×90 atau 970×250) atau kotak 300×250. Bisa diberi gambar versi HP.',
   };
 
   function preview(urls: string[]) {
@@ -822,7 +825,7 @@ import DashboardLayout from '../../../layouts/DashboardLayout.astro';
   function placementChanged() {
     const value = el('banner-placement').value;
     el('placement-hint').textContent = HINTS[value] || '';
-    el('mobile-group').hidden = value !== 'header';
+    el('mobile-group').hidden = value !== 'header' && value !== 'konten';
   }
 
   function openModal() {
@@ -953,7 +956,7 @@ import DashboardLayout from '../../../layouts/DashboardLayout.astro';
     if (!images.length) return alert('Silakan unggah foto poster atau masukkan URL gambar!');
     const title = el('banner-title').value.trim();
     const placement = el('banner-placement').value;
-    const mobile = placement === 'header' ? el('banner-image-mobile').value.trim() : '';
+    const mobile = placement === 'header' || placement === 'konten' ? el('banner-image-mobile').value.trim() : '';
     // Satu poster per gambar; untuk beberapa gambar judulnya diberi nomor urut
     for (const [n, image] of images.entries()) {
       busy(images.length > 1 ? `Menyimpan ${n + 1}/${images.length}...` : 'Menyimpan...');

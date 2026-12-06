@@ -10,8 +10,8 @@ import (
 )
 
 // Posisi poster di situs
-// carousel = beberapa gambar potret bergantian di kolom samping
-var bannerPlacements = map[string]bool{"header": true, "tengah": true, "kiri": true, "kanan": true, "carousel": true}
+// carousel = beberapa gambar potret bergantian di kolom samping; konten = di dalam isi berita
+var bannerPlacements = map[string]bool{"header": true, "tengah": true, "kiri": true, "kanan": true, "carousel": true, "konten": true}
 
 // GetActiveBanners — GET /api/banners (Publik)
 func GetActiveBanners(c *fiber.Ctx) error {

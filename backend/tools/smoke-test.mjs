@@ -322,8 +322,11 @@ check('poster header: gambar HP javascript: ditolak', (await call('POST', '/api/
 const slides = [];
 for (let n = 1; n <= 3; n++) slides.push((await call('POST', '/api/admin/banners', { cookie: admin, body: { title: `Carousel ${n}`, image_url: up.data.url, placement: 'carousel' } })).data);
 check('poster carousel: posisi diterima', slides.every((b) => b.placement === 'carousel' && b.id > 0), slides);
+const inContent = await call('POST', '/api/admin/banners', { cookie: admin, body: { title: 'Iklan Konten', image_url: up.data.url, image_mobile_url: up.data.url, placement: 'konten' } });
+check('poster: posisi di dalam isi berita diterima', inContent.status === 201 && inContent.data.placement === 'konten' && inContent.data.image_mobile_url === up.data.url, inContent.data);
+slides.push(inContent.data);
 r = await call('GET', '/api/banners');
-check('poster carousel & header tampil publik', slides.every((b) => r.data.some((x) => x.id === b.id && x.placement === 'carousel')) && r.data.some((x) => x.id === hdr.data.id && x.placement === 'header'));
+check('poster carousel, isi berita & header tampil publik', slides.every((b) => r.data.some((x) => x.id === b.id && x.placement === b.placement)) && r.data.some((x) => x.id === hdr.data.id && x.placement === 'header'));
 for (const b of [hdr.data, ...slides]) await call('DELETE', `/api/admin/banners/${b.id}`, { cookie: admin });
 check('poster carousel & header terhapus', !(await call('GET', '/api/banners')).data.some((x) => [hdr.data.id, ...slides.map((b) => b.id)].includes(x.id)));
 

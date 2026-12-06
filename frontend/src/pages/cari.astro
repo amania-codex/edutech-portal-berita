@@ -4,10 +4,12 @@ import Navbar from "../components/Navbar.astro";
 import NewsCard from "../components/NewsCard.astro";
 import TrendingNews from "../components/TrendingNews.astro";
 import Footer from "../components/Footer.astro";
+import Poster from "../components/Poster.astro";
 import { getTrending } from "../lib/news";
+import { bannersAt } from "../lib/site";
 
 // Hasil pencarian diambil di browser (?q=kata kunci atau ?tag=nama tag)
-const trendingNews = await getTrending();
+const [trendingNews, carouselAds, sideAds] = await Promise.all([getTrending(), bannersAt("carousel"), bannersAt("kanan")]);
 ---
 
 <Layout
@@ -55,7 +57,9 @@ const trendingNews = await getTrending();
 
     <!-- Trending Sidebar -->
     <aside class="category-sidebar">
+      <Poster banners={carouselAds} variant="carousel" />
       <TrendingNews trending={trendingNews} />
+      {sideAds.length > 0 && <div class="side-ads"><Poster banners={sideAds} variant="samping" /></div>}
     </aside>
   </main>
 
@@ -84,7 +88,8 @@ const trendingNews = await getTrending();
   .back-home { display: inline-flex; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-5); background: var(--color-accent); color: white; border-radius: var(--radius-md); font-weight: 600; font-size: var(--text-sm); transition: background var(--transition-fast); }
   .back-home:hover { background: var(--color-accent-hover); color: white; }
   /* Sidebar */
-  .category-sidebar { position: sticky; top: calc(var(--navbar-height) + var(--space-4)); }
+  .category-sidebar { display: flex; flex-direction: column; gap: var(--space-5); }
+  .side-ads { display: flex; flex-direction: column; gap: var(--space-3); }
   @media (max-width: 1024px) {
     .category-layout { grid-template-columns: 1fr; }
     .category-sidebar { position: static; }

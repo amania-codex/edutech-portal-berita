@@ -238,6 +238,8 @@ try {
   const middleRow = `[...document.querySelectorAll('#banner-rows tr')].find((r) => r.textContent.includes(${js(`Poster Tengah ${run}`)}))`;
   await ev(`(() => { const s = ${middleRow}.querySelector('.placement-select'); s.value = 'header'; s.dispatchEvent(new Event('change')); return true; })()`);
   check('poster: pindah ke header', await eventually('/kategori/semua', `title="Poster Tengah ${run}"`));
+  await ev(`(() => { const s = ${middleRow}.querySelector('.placement-select'); s.value = 'konten'; s.dispatchEvent(new Event('change')); return true; })()`);
+  check('poster: pindah ke dalam isi berita', await eventually(`/berita/${slug}`, 'class="content-ad"') && (await pageHas(`/berita/${slug}`, `alt="Poster Tengah ${run}"`)).has);
   await ev(`${middleRow}.querySelector('.btn-delete').click()`);
   check('poster: hapus → hilang dari situs', await until(`!${middleRow}`) && await eventually('/', `title="Poster Tengah ${run}"`, false));
 

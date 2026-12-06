@@ -6,8 +6,8 @@ import Footer from "../../components/Footer.astro";
 import Comments from "../../components/Comments.astro";
 import Poster from "../../components/Poster.astro";
 import { FALLBACK_IMAGE, apiFind, getNews, getTrending, normalizeNews, renderContent, type News } from "../../lib/news";
-import { insertReadAlso, prepareArticle } from "../../lib/article";
-import { bannersAt } from "../../lib/site";
+import { insertContentAds, insertReadAlso, prepareArticle } from "../../lib/article";
+import { bannersAt, contentAdHtml } from "../../lib/site";
 
 const slug = Astro.params.slug as string;
 // track=0: tayangan dihitung dari browser, bukan saat halaman dibuat
@@ -31,12 +31,21 @@ if (related.length < 6) {
 const readAlso = related.slice(0, 2);
 const moreNews = related.slice(2, 8);
 
-const [trendingNews, sidePosters, carouselBanners] = await Promise.all([getTrending().catch(() => []), bannersAt("kanan"), bannersAt("carousel")]);
+const [trendingNews, sidePosters, carouselBanners, contentAds, wideAds] = await Promise.all([
+  getTrending().catch(() => []),
+  bannersAt("kanan"),
+  bannersAt("carousel"),
+  bannersAt("konten"),
+  bannersAt("tengah"),
+]);
 
 const prepared = prepareArticle(article.content, article.imageUrl);
-const contentHtml = insertReadAlso(
-  renderContent(prepared.html, article.imageUrl),
-  readAlso.map((n) => ({ title: n.title, href: `/berita/${n.slug}` })),
+const contentHtml = insertContentAds(
+  insertReadAlso(
+    renderContent(prepared.html, article.imageUrl),
+    readAlso.map((n) => ({ title: n.title, href: `/berita/${n.slug}` })),
+  ),
+  contentAds.map(contentAdHtml),
 );
 
 const published = article.createdAt ? new Date(article.createdAt) : null;
@@ -123,6 +132,12 @@ const shortDate = (d: string) =>
       )}
 
       <div class="article-content article-body" set:html={contentHtml}></div>
+
+      {wideAds.length > 0 && (
+        <div class="article-bottom-ads">
+          <Poster banners={wideAds} variant="tengah" />
+        </div>
+      )}
 
       {article.tags.length > 0 && (
         <div class="article-tags">
@@ -548,6 +563,39 @@ const shortDate = (d: string) =>
   .article-body .video-embed { aspect-ratio: 16 / 9; margin-bottom: var(--space-5); }
   .article-body .embed iframe,
   .article-body .video-embed iframe { width: 100%; height: 100%; border-radius: 8px; }
+
+  /* Iklan di dalam isi berita (Kelola Poster > "Di dalam isi berita") */
+  .article-body .content-ad {
+    position: relative;
+    margin: var(--space-6) 0;
+    padding: var(--space-5) 0 var(--space-3);
+    border-top: 1px solid var(--color-border);
+    border-bottom: 1px solid var(--color-border);
+    text-align: center;
+  }
+  .article-body .content-ad-label {
+    position: absolute;
+    top: 4px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+  }
+  .article-body .content-ad a,
+  .article-body .content-ad span[data-banner] { display: inline-block; max-width: 100%; text-decoration: none; }
+  .article-body .content-ad img {
+    display: block;
+    max-width: 100%;
+    max-height: 420px;
+    width: auto;
+    height: auto;
+    margin: 0 auto;
+    border-radius: 6px;
+  }
+  .article-bottom-ads { margin: var(--space-6) 0 0; }
+  .article-bottom-ads .poster-tengah { margin: 0 0 var(--space-3); }
 
   /* Kotak "Baca Juga" di tengah tulisan */
   .article-body .read-also {

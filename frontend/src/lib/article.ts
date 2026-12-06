@@ -259,3 +259,23 @@ export function insertReadAlso(html: string, links: ReadAlsoLink[], after = 3): 
   });
   return done ? restore(result, saved) : html;
 }
+
+/**
+ * Iklan di dalam isi berita: disisipkan setelah paragraf ke-`first`, lalu tiap `every` paragraf
+ * (paling banyak `max` iklan, bergiliran). Tulisan yang terlalu pendek mendapat satu iklan di akhir.
+ */
+export function insertContentAds(html: string, ads: string[], first = 6, every = 8, max = 3): string {
+  if (!ads.length) return html;
+  const { text, saved } = protect(html);
+  let count = 0;
+  let placed = 0;
+  const result = text.replace(/<p\b[^>]*>[\s\S]*?<\/p>/gi, (p) => {
+    if (placed >= max || textOf(p).length < 40) return p;
+    count++;
+    if (count === first || (count > first && (count - first) % every === 0)) {
+      return p + ads[placed++ % ads.length];
+    }
+    return p;
+  });
+  return restore(placed ? result : result + ads[0], saved);
+}

@@ -11,7 +11,7 @@ export interface Banner {
   /** gambar khusus HP (banner header) */
   imageMobileUrl: string;
   targetUrl: string;
-  placement: 'header' | 'tengah' | 'kiri' | 'kanan' | 'carousel';
+  placement: 'header' | 'tengah' | 'kiri' | 'kanan' | 'carousel' | 'konten';
 }
 
 export interface SitePage {
@@ -85,6 +85,16 @@ export function bannerLink(b: Banner) {
 }
 
 const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** Iklan untuk disisipkan ke isi berita (string HTML, semua nilai di-escape). */
+export function contentAdHtml(b: Banner): string {
+  const link = bannerLink(b);
+  const img = `<picture>${b.imageMobileUrl ? `<source media="(max-width: 640px)" srcset="${escapeHtml(b.imageMobileUrl)}" />` : ''}<img src="${escapeHtml(b.imageUrl)}" alt="${escapeHtml(b.title)}" loading="lazy" /></picture>`;
+  const body = link.href
+    ? `<a href="${escapeHtml(link.href)}"${link.target ? ` target="${link.target}" rel="${link.rel}"` : ''} title="${escapeHtml(b.title)}" data-banner="${b.id}">${img}</a>`
+    : `<span data-banner="${b.id}">${img}</span>`;
+  return `<aside class="content-ad"><span class="content-ad-label">Iklan</span>${body}</aside>`;
+}
 
 /**
  * Isi halaman informasi (teks biasa) → HTML aman: paragraf, subjudul "## ",

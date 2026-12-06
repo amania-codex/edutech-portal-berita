@@ -4,7 +4,9 @@ import Navbar from "../../../components/Navbar.astro";
 import NewsCard from "../../../components/NewsCard.astro";
 import TrendingNews from "../../../components/TrendingNews.astro";
 import Footer from "../../../components/Footer.astro";
+import Poster from "../../../components/Poster.astro";
 import { getCategories, getNewsPage, getTrending } from "../../../lib/news";
+import { bannersAt } from "../../../lib/site";
 
 const PAGE_SIZE = 24;
 const category = Astro.params.category as string;
@@ -14,10 +16,13 @@ const currentPage = pageParam === "" ? 1 : Number(pageParam);
 if (pageParam === "1") return Astro.redirect(`/kategori/${category}`, 301);
 if (!Number.isInteger(currentPage) || currentPage < 1 || String(currentPage) !== (pageParam || "1")) return Astro.rewrite("/404");
 
-const [trendingNews, cachedCategories, list] = await Promise.all([
+const [trendingNews, cachedCategories, list, carouselAds, sideAds, wideAds] = await Promise.all([
   getTrending(),
   getCategories(),
   getNewsPage(`/news?lite=1&limit=${PAGE_SIZE}&offset=${(currentPage - 1) * PAGE_SIZE}&category=${encodeURIComponent(category)}`),
+  bannersAt("carousel"),
+  bannersAt("kanan"),
+  bannersAt("tengah"),
 ]);
 // Kategori yang belum ada di cache (baru dibuat) dicek ulang ke API
 const categories = cachedCategories.some((c) => c.slug === category) ? cachedCategories : await getCategories(true);
@@ -101,6 +106,7 @@ const iconFor = (slug: string) => categoryIcons[slug] || "📰";
   <main id="main-content" class="container category-layout">
     <!-- Articles Grid -->
     <section class="category-articles" aria-label={`Berita ${displayCategory}`}>
+      {wideAds.length > 0 && <div class="list-ads"><Poster banners={wideAds.slice(0, 1)} variant="tengah" /></div>}
       {
         page.data.length === 0 ? (
           <div class="empty-category">
@@ -148,7 +154,9 @@ const iconFor = (slug: string) => categoryIcons[slug] || "📰";
 
     <!-- Trending Sidebar -->
     <aside class="category-sidebar">
+      <Poster banners={carouselAds} variant="carousel" />
       <TrendingNews trending={trendingNews} />
+      {sideAds.length > 0 && <div class="side-ads"><Poster banners={sideAds} variant="samping" /></div>}
 
       <!-- Other Categories -->
       <div class="other-categories">
@@ -332,9 +340,12 @@ const iconFor = (slug: string) => categoryIcons[slug] || "📰";
 
   /* Sidebar */
   .category-sidebar {
-    position: sticky;
-    top: calc(var(--navbar-height) + var(--space-4));
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
   }
+  .side-ads { display: flex; flex-direction: column; gap: var(--space-3); }
+  .list-ads :global(.poster-tengah) { margin: 0 0 var(--space-5); }
 
   /* Other Categories */
   .other-cat-list {
