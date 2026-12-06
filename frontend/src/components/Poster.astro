@@ -166,6 +166,12 @@ const list = variant === 'carousel' ? [...banners].sort((a, b) => a.id - b.id) :
   .poster-tengah {
     margin: 18px 0 27px;
   }
+  /* poster samping (tegak) tidak melar selebar layar saat kolom samping turun ke bawah */
+  .poster-samping {
+    width: 100%;
+    max-width: 380px;
+    margin-inline: auto;
+  }
   /* poster lebar ditampilkan utuh; gambar tinggi tidak memenuhi layar */
   .poster-tengah img {
     max-height: 240px;
@@ -238,6 +244,10 @@ const list = variant === 'carousel' ? [...banners].sort((a, b) => a.id - b.id) :
   /* ---------- Carousel samping (gambar potret, mis. 1000×1600) ---------- */
   .poster-carousel {
     position: relative;
+    /* saat kolom samping turun ke bawah (tablet/HP), tidak melebar selebar layar */
+    width: 100%;
+    max-width: 380px;
+    margin-inline: auto;
     overflow: hidden;
     border-radius: 8px;
     background: var(--color-bg-hover, #eef2f7);

@@ -2820,3 +2820,50 @@ body.dark .site-footer {
     grid-template-columns: minmax(0, 1fr) 150px;
   }
 }
+
+/* ========================================================
+   PERBAIKAN RESPONSIF
+   ======================================================== */
+/* Menu navigasi tablet/desktop: bila menu tidak muat (mis. saat login muncul "Tiket Saya"),
+   menu bisa digeser ke samping, bukan membuat seluruh halaman melebar */
+@media (min-width: 701px) {
+  .nav-inner {
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+  }
+  .nav-inner::-webkit-scrollbar {
+    display: none;
+  }
+  .nav-inner > a {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+}
+
+/* HP sempit: tombol akun & ikon dikecilkan agar tidak menutupi logo */
+@media (max-width: 400px) {
+  .site-header .auth-btn-pill {
+    height: 32px;
+    padding: 0 10px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .header-actions {
+    gap: 5px;
+  }
+  .brand {
+    min-width: 0;
+    overflow: hidden;
+  }
+}
+@media (max-width: 360px) {
+  .site-header .auth-btn-pill .auth-word {
+    display: none;
+  }
+  .site-header .auth-btn-pill {
+    width: 32px;
+    padding: 0;
+    justify-content: center;
+  }
+}

@@ -822,4 +822,12 @@ const freeEvents = events.filter((e) => (e.price === 0 && !e.premiumPrice)).leng
       justify-content: space-around;
     }
   }
+  @media (max-width: 380px) {
+    .hero-stats {
+      gap: var(--space-2);
+      padding: var(--space-3);
+    }
+    .stat-num { font-size: var(--text-lg); }
+    .stat-label { font-size: 10px; text-align: center; }
+  }
 </style>

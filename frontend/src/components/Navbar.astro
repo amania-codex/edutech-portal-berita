@@ -185,7 +185,12 @@ const isCategory = (slug: string) =>
           authBtn.title = 'Ke Dashboard';
         }
         if (authBtnText) {
-          authBtnText.textContent = initial + ' Dashboard';
+          // Di HP sempit hanya inisial yang tampil (kata 'Dashboard' disembunyikan lewat CSS)
+          const word = document.createElement('span');
+          word.className = 'auth-word';
+          word.textContent = ' Dashboard';
+          authBtnText.replaceChildren(initial, word);
+          authBtn.setAttribute('aria-label', 'Ke Dashboard');
         }
         if (ticketLink) {
           ticketLink.style.display = '';
