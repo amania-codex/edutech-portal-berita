@@ -124,6 +124,37 @@ jobs:
           sleep 61
           BASE_URL=http://localhost:8099 ADMIN_PASSWORD=kata-sandi-uji-panjang node backend/tools/e2e-forms.mjs
 
+      - name: Paket iklan dipasang lewat skrip (persis seperti di server)
+        run: |
+          sleep 61
+          B=http://localhost:8099
+          # tanpa variabel tambahan: alamat & akun admin dibaca dari backend/.env, seperti di server
+          node backend/tools/pasang-iklan.mjs deploy/iklan/danapathi | tee /tmp/iklan.txt
+          grep "7 dipasang, 0 sudah ada. Tampil di situs: 7/7" /tmp/iklan.txt
+          # dijalankan lagi tidak membuat poster dobel
+          node backend/tools/pasang-iklan.mjs deploy/iklan/danapathi | tee /tmp/iklan.txt
+          grep "0 dipasang, 7 sudah ada" /tmp/iklan.txt
+          test "$(curl -s $B/api/banners | grep -o '"title":"Danapathi' | wc -l)" = 7
+          # --ganti memasang ulang tanpa dobel
+          node backend/tools/pasang-iklan.mjs deploy/iklan/danapathi --ganti | grep "7 dipasang"
+          test "$(curl -s $B/api/banners | grep -o '"title":"Danapathi' | wc -l)" = 7
+          # foto benar-benar tersaji dan iklan tampil di halaman
+          for u in $(curl -s $B/api/banners | grep -oE '/uploads/[0-9]+\.(png|jpg)' | sort -u); do
+            curl -s -o /dev/null -w "%{http_code} %{content_type} $u\n" "$B$u" | tee -a /tmp/foto.txt | grep -q "^200 image/"
+          done
+          test "$(wc -l < /tmp/foto.txt)" = 7
+          sleep 6
+          curl -s $B/ > /tmp/beranda.html
+          grep -q 'poster-box poster-header' /tmp/beranda.html
+          grep -q 'poster-box poster-carousel' /tmp/beranda.html
+          test "$(grep -o 'carousel-slide' /tmp/beranda.html | wc -l)" -ge 5
+          SLUG=$(curl -s "$B/api/news?limit=1&lite=1" | grep -oE '"slug":"[^"]+"' | head -1 | cut -d'"' -f4)
+          curl -s "$B/berita/$SLUG" | grep -q 'class="content-ad"'
+          # password salah & tanpa terminal: berhenti dengan pesan jelas, tidak memasang apa pun
+          if ADMIN_PASSWORD=salah-sekali node backend/tools/pasang-iklan.mjs deploy/iklan/danapathi < /dev/null > /tmp/o.txt 2>&1; then echo "seharusnya gagal"; exit 1; fi
+          grep "Password admin salah" /tmp/o.txt
+          echo "::notice::Paket iklan Danapathi terpasang lewat skrip: 7 poster, foto tersaji, tampil di beranda & isi berita"
+
       - name: Pasang ulang dan build ulang frontend saja
         run: |
           bash deploy/deploy.sh frontend

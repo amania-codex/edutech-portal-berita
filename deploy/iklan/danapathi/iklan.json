@@ -1,0 +1,13 @@
+{
+  "keterangan": "Materi iklan Danapathi Asset Management. Pasang dengan: node backend/tools/pasang-iklan.mjs deploy/iklan/danapathi",
+  "tautan": "https://danapathi.co.id",
+  "iklan": [
+    { "judul": "Danapathi", "posisi": "header", "gambar": "header-desktop.png", "gambarHP": "header-hp.png" },
+    { "judul": "Danapathi", "posisi": "konten", "gambar": "header-desktop.png", "gambarHP": "header-hp.png" },
+    { "judul": "Danapathi 1", "posisi": "carousel", "gambar": "carousel-1.jpg" },
+    { "judul": "Danapathi 2", "posisi": "carousel", "gambar": "carousel-2.jpg" },
+    { "judul": "Danapathi 3", "posisi": "carousel", "gambar": "carousel-3.jpg" },
+    { "judul": "Danapathi 4", "posisi": "carousel", "gambar": "carousel-4.jpg" },
+    { "judul": "Danapathi 5", "posisi": "carousel", "gambar": "carousel-5.jpg" }
+  ]
+}
