@@ -8,8 +8,10 @@ export interface Banner {
   id: number;
   title: string;
   imageUrl: string;
+  /** gambar khusus HP (banner header) */
+  imageMobileUrl: string;
   targetUrl: string;
-  placement: 'header' | 'tengah' | 'kiri' | 'kanan';
+  placement: 'header' | 'tengah' | 'kiri' | 'kanan' | 'carousel';
 }
 
 export interface SitePage {
@@ -41,6 +43,7 @@ export const getBanners = cached(
         id: b.id,
         title: b.title,
         imageUrl: assetUrl(b.image_url),
+        imageMobileUrl: assetUrl(b.image_mobile_url || ''),
         targetUrl: b.target_url || '',
         placement: b.placement || 'kanan',
       })),

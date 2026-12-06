@@ -10,12 +10,13 @@ import (
 )
 
 // Posisi poster di situs
-var bannerPlacements = map[string]bool{"header": true, "tengah": true, "kiri": true, "kanan": true}
+// carousel = beberapa gambar potret bergantian di kolom samping
+var bannerPlacements = map[string]bool{"header": true, "tengah": true, "kiri": true, "kanan": true, "carousel": true}
 
 // GetActiveBanners — GET /api/banners (Publik)
 func GetActiveBanners(c *fiber.Ctx) error {
 	banners := make([]models.Banner, 0)
-	if err := database.DB.Where("is_active = ?", true).Order("created_at desc").Find(&banners).Error; err != nil {
+	if err := database.DB.Where("is_active = ?", true).Order("created_at desc, id desc").Find(&banners).Error; err != nil {
 		return c.Status(500).JSON(fiber.Map{"message": "Gagal mengambil data poster"})
 	}
 	return c.JSON(banners)
@@ -31,17 +32,22 @@ func GetAllBanners(c *fiber.Ctx) error {
 }
 
 type bannerInput struct {
-	Title     string `json:"title"`
-	ImageUrl  string `json:"image_url"`
-	TargetUrl string `json:"target_url"`
-	Placement string `json:"placement"`
-	IsActive  *bool  `json:"is_active"`
+	Title          string  `json:"title"`
+	ImageUrl       string  `json:"image_url"`
+	ImageMobileUrl *string `json:"image_mobile_url"`
+	TargetUrl      string  `json:"target_url"`
+	Placement      string  `json:"placement"`
+	IsActive       *bool   `json:"is_active"`
 }
 
 func (in *bannerInput) validate() string {
 	in.Title = strings.TrimSpace(in.Title)
 	in.ImageUrl = strings.TrimSpace(in.ImageUrl)
 	in.TargetUrl = strings.TrimSpace(in.TargetUrl)
+	if in.ImageMobileUrl != nil {
+		v := strings.TrimSpace(*in.ImageMobileUrl)
+		in.ImageMobileUrl = &v
+	}
 	if in.Placement == "" {
 		in.Placement = "kanan"
 	}
@@ -52,6 +58,8 @@ func (in *bannerInput) validate() string {
 		return "Posisi poster tidak dikenal"
 	case !safeURL(in.ImageUrl, false):
 		return "Alamat gambar tidak valid"
+	case in.ImageMobileUrl != nil && !safeURL(*in.ImageMobileUrl, true):
+		return "Alamat gambar versi HP tidak valid"
 	case !safeURL(in.TargetUrl, true):
 		return "Tautan tujuan harus diawali http://, https://, atau /"
 	}
@@ -77,6 +85,9 @@ func CreateBanner(c *fiber.Ctx) error {
 		return c.Status(400).JSON(fiber.Map{"message": msg})
 	}
 	banner := models.Banner{Title: input.Title, ImageUrl: input.ImageUrl, TargetUrl: input.TargetUrl, Placement: input.Placement, IsActive: input.IsActive == nil || *input.IsActive}
+	if input.ImageMobileUrl != nil {
+		banner.ImageMobileUrl = *input.ImageMobileUrl
+	}
 	if err := database.DB.Create(&banner).Error; err != nil {
 		return c.Status(500).JSON(fiber.Map{"message": "Gagal menyimpan poster"})
 	}
@@ -99,6 +110,10 @@ func UpdateBanner(c *fiber.Ctx) error {
 	updates := map[string]interface{}{"title": input.Title, "image_url": input.ImageUrl, "target_url": input.TargetUrl, "placement": input.Placement}
 	if input.IsActive != nil {
 		updates["is_active"] = *input.IsActive
+	}
+	// Tidak dikirim = tidak diubah (mis. saat hanya mengganti posisi dari tabel)
+	if input.ImageMobileUrl != nil {
+		updates["image_mobile_url"] = *input.ImageMobileUrl
 	}
 	if err := database.DB.Model(&banner).Updates(updates).Error; err != nil {
 		return c.Status(500).JSON(fiber.Map{"message": "Gagal memperbarui poster"})

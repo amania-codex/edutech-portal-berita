@@ -36,14 +36,14 @@ const isCategory = (slug: string) =>
 </div>
 
 <header class="site-header">
-  <div class="container brand-row">
+  <div class:list={["container brand-row", { "has-header-ad": headerBanners.length > 0 }]}>
     <button class="mobile-menu" id="mobileMenu" aria-label="Buka menu">☰</button>
     <a class="brand" href="/" aria-label="EduTech.id Beranda">
       <span class="brand-mark"><span></span><span></span><span></span></span>
       <span class="brand-name">Edu<span>Tech</span><small>.id</small></span>
     </a>
     
-    {headerBanners.length > 0 ? <Poster banners={headerBanners.slice(0, 1)} variant="header" /> : <div class="header-spacer"></div>}
+    {headerBanners.length > 0 ? <Poster banners={headerBanners} variant="header" /> : <div class="header-spacer"></div>}
 
     <div class="header-actions">
       <button id="searchToggle" aria-label="Cari berita" title="Cari">⌕</button>
@@ -82,6 +82,29 @@ const isCategory = (slug: string) =>
 <style>
   .header-spacer {
     flex: 1;
+  }
+  /* Iklan header di HP/tablet turun ke baris sendiri di bawah logo */
+  @media (max-width: 980px) {
+    /* Baris 1: menu, logo, tombol. Baris 2: iklan selebar layar */
+    .brand-row.has-header-ad {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: center;
+      height: auto;
+      min-height: 72px;
+      padding: 10px 0;
+    }
+    .brand-row.has-header-ad > :global(.poster-header) {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+    .brand-row.has-header-ad .mobile-menu { grid-column: 1; grid-row: 1; }
+    .brand-row.has-header-ad .brand { grid-column: 2; grid-row: 1; }
+    .brand-row.has-header-ad .header-actions {
+      grid-column: 3;
+      grid-row: 1;
+      margin-left: 0;
+    }
   }
 </style>
 

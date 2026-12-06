@@ -311,6 +311,22 @@ check('poster: ubah posisi & judul', r.status === 200 && r.data.placement === 'h
 check('poster tampil publik dengan posisinya', (await call('GET', '/api/banners')).data.some((b) => b.id === pos.data.id && b.placement === 'header'));
 check('hapus poster posisi', (await call('DELETE', `/api/admin/banners/${pos.data.id}`, { cookie: admin })).status === 200);
 
+// header dengan gambar versi HP & carousel
+const hdr = await call('POST', '/api/admin/banners', { cookie: admin, body: { title: 'Header HP', image_url: up.data.url, image_mobile_url: up.data.url, target_url: 'https://contoh.id', placement: 'header' } });
+check('poster header: gambar versi HP tersimpan', hdr.status === 201 && hdr.data.image_mobile_url === up.data.url, hdr.data);
+r = await call('PUT', `/api/admin/banners/${hdr.data.id}`, { cookie: admin, body: { title: 'Header HP', image_url: up.data.url, target_url: 'https://contoh.id', placement: 'header', is_active: true } });
+check('poster header: ganti posisi tanpa kirim gambar HP tidak menghapusnya', r.status === 200 && r.data.image_mobile_url === up.data.url, r.data);
+r = await call('PUT', `/api/admin/banners/${hdr.data.id}`, { cookie: admin, body: { title: 'Header HP', image_url: up.data.url, image_mobile_url: '', placement: 'header' } });
+check('poster header: gambar HP bisa dikosongkan', r.status === 200 && r.data.image_mobile_url === '', r.data);
+check('poster header: gambar HP javascript: ditolak', (await call('POST', '/api/admin/banners', { cookie: admin, body: { title: 'X', image_url: up.data.url, image_mobile_url: 'javascript:alert(1)', placement: 'header' } })).status === 400);
+const slides = [];
+for (let n = 1; n <= 3; n++) slides.push((await call('POST', '/api/admin/banners', { cookie: admin, body: { title: `Carousel ${n}`, image_url: up.data.url, placement: 'carousel' } })).data);
+check('poster carousel: posisi diterima', slides.every((b) => b.placement === 'carousel' && b.id > 0), slides);
+r = await call('GET', '/api/banners');
+check('poster carousel & header tampil publik', slides.every((b) => r.data.some((x) => x.id === b.id && x.placement === 'carousel')) && r.data.some((x) => x.id === hdr.data.id && x.placement === 'header'));
+for (const b of [hdr.data, ...slides]) await call('DELETE', `/api/admin/banners/${b.id}`, { cookie: admin });
+check('poster carousel & header terhapus', !(await call('GET', '/api/banners')).data.some((x) => [hdr.data.id, ...slides.map((b) => b.id)].includes(x.id)));
+
 // ---------- kategori: menu, topik, induk ----------
 const top = await call('POST', '/api/categories', { cookie: admin, body: { name: `Induk ${run}`, menuOrder: 9, isTopic: true } });
 check('kategori: menu & topik', top.status === 200 && top.data.menuOrder === 9 && top.data.isTopic === true, top.data);

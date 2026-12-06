@@ -19,13 +19,14 @@ const [latestNews, featuredNews, trendingNews, popularNews, articleNews, eventsL
   getNews("/news?category=artikel&limit=8&lite=1"),
   apiGet("/events").then((r) => r.data || []),
 ]);
-const [leftBanners, rightBanners, middleBanners, topics, videos, settings] = await Promise.all([
+const [leftBanners, rightBanners, middleBanners, topics, videos, settings, carouselBanners] = await Promise.all([
   bannersAt("kiri"),
   bannersAt("kanan"),
   bannersAt("tengah"),
   getTopicCategories(),
   getVideos(),
   getSettings(),
+  bannersAt("carousel"),
 ]);
 const topicStyles = ["topic-campus", "topic-tech", "topic-research"];
 
@@ -382,6 +383,8 @@ const displayEvents = eventsList
 
     <!-- ASIDE RIGHT: RIGHT RAIL (TRENDING, ADS & MINI NEWSLETTER) -->
     <aside class="ad-rail right-rail" aria-label="Iklan dan trending">
+      <Poster banners={carouselBanners} variant="carousel" />
+
       <div class="trending-box">
         <div class="rail-heading">
           <span class="live-dot"></span>

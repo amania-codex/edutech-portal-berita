@@ -83,14 +83,15 @@ import DashboardLayout from '../../../layouts/DashboardLayout.astro';
           <form id="banner-form">
             <!-- Preview Area -->
             <div class="upload-dropzone" id="dropzone">
-              <input type="file" id="file-input" accept="image/png,image/jpeg,image/webp,image/gif" class="file-hidden" />
+              <input type="file" id="file-input" accept="image/png,image/jpeg,image/webp,image/gif" class="file-hidden" multiple />
               <div class="dropzone-empty" id="dropzone-empty">
                 <div class="drop-icon">📷</div>
                 <p class="drop-text"><strong>Klik untuk unggah foto poster</strong> atau seret file ke sini</p>
-                <p class="drop-sub">Format: JPG, PNG, WebP (Rekomendasi rasio banner 16:9 atau 21:9)</p>
+                <p class="drop-sub">Format: JPG, PNG, WebP. Untuk carousel, pilih beberapa gambar sekaligus.</p>
               </div>
               <div class="dropzone-preview" id="dropzone-preview" style="display: none;">
                 <img id="preview-img" src="" alt="Preview Poster" />
+                <span class="preview-count" id="preview-count" hidden></span>
                 <button type="button" class="btn-change-img" id="btn-change-img">Ganti Foto</button>
               </div>
             </div>
@@ -118,7 +119,19 @@ import DashboardLayout from '../../../layouts/DashboardLayout.astro';
                 <option value="kiri">Samping kiri beranda (vertikal)</option>
                 <option value="tengah">Tengah beranda, di bawah berita utama (lebar)</option>
                 <option value="header">Header semua halaman (lebar, pendek)</option>
+                <option value="carousel">Carousel samping (beberapa gambar bergantian)</option>
               </select>
+              <p class="form-hint" id="placement-hint"></p>
+            </div>
+
+            <div class="form-group mt-4" id="mobile-group" hidden>
+              <label class="form-label" for="banner-image-mobile">Gambar Versi HP (opsional)</label>
+              <div class="mobile-row">
+                <input type="url" id="banner-image-mobile" class="form-input" placeholder="Unggah atau tempel URL gambar versi HP" />
+                <label class="btn btn-outline btn-sm mobile-upload">Unggah<input type="file" id="mobile-file-input" accept="image/png,image/jpeg,image/webp" class="file-hidden" /></label>
+              </div>
+              <img id="mobile-preview" class="mobile-preview" alt="" hidden />
+              <p class="form-hint">Banner header yang lebar akan terlalu kecil di HP. Isi versi HP (mis. 640×200) agar tetap terbaca.</p>
             </div>
 
             <div class="form-check mt-4">
@@ -180,6 +193,7 @@ import DashboardLayout from '../../../layouts/DashboardLayout.astro';
           <option value="kiri">Samping kiri</option>
           <option value="tengah">Tengah beranda</option>
           <option value="header">Header</option>
+          <option value="carousel">Carousel samping</option>
         </select>
       </td>
       <td><span class="status-badge"><span class="badge-dot"></span><span class="status-text"></span></span></td>
@@ -758,6 +772,13 @@ import DashboardLayout from '../../../layouts/DashboardLayout.astro';
     justify-content: flex-end;
     gap: 12px;
   }
+  .preview-count { position: absolute; left: 10px; bottom: 10px; padding: 3px 10px; border-radius: 12px; background: rgba(0,0,0,0.65); color: #fff; font-size: 12px; font-weight: 700; }
+  .dropzone-preview { position: relative; }
+  .mobile-row { display: flex; gap: 8px; align-items: center; }
+  .mobile-row .form-input { flex: 1; }
+  .mobile-upload { position: relative; cursor: pointer; white-space: nowrap; }
+  .mobile-preview { display: block; max-width: 100%; max-height: 120px; margin-top: 8px; border-radius: 6px; }
+  .mobile-preview[hidden] { display: none; }
 </style>
 
 <script>
@@ -769,18 +790,46 @@ import DashboardLayout from '../../../layouts/DashboardLayout.astro';
   const fileInput = el('file-input') as HTMLInputElement;
   const dropzone = el('dropzone') as HTMLElement;
   const btnSave = el('btn-save') as HTMLButtonElement;
-  let imageUrl = '';
+  let images: string[] = [];
 
-  function preview(url: string) {
-    imageUrl = url;
-    el('preview-img').src = url ? assetUrl(url) : '';
-    el('dropzone-empty').style.display = url ? 'none' : 'block';
-    el('dropzone-preview').style.display = url ? 'block' : 'none';
+  const HINTS: Record<string, string> = {
+    kanan: 'Kolom samping kanan beranda. Gambar tegak/vertikal paling pas.',
+    kiri: 'Kolom samping kiri beranda. Gambar tegak/vertikal paling pas.',
+    tengah: 'Di bawah berita utama beranda. Gambar lebar (mis. 1200×300).',
+    header: 'Di kepala semua halaman, sebelah logo. Gambar sangat lebar (mis. 1970×194). Beberapa poster header akan tampil bergantian.',
+    carousel: 'Di atas kolom samping beranda dan halaman berita, bergeser otomatis. Pilih semua gambar sekaligus (mis. 5 gambar 1000×1600); urutan tampil sesuai urutan unggah.',
+  };
+
+  function preview(urls: string[]) {
+    images = urls;
+    el('preview-img').src = urls[0] ? assetUrl(urls[0]) : '';
+    el('dropzone-empty').style.display = urls.length ? 'none' : 'block';
+    el('dropzone-preview').style.display = urls.length ? 'block' : 'none';
+    el('preview-count').hidden = urls.length < 2;
+    el('preview-count').textContent = `${urls.length} gambar → ${urls.length} poster`;
+    if (urls.length > 1 && el('banner-placement').value !== 'carousel') {
+      el('banner-placement').value = 'carousel';
+      placementChanged();
+    }
+  }
+
+  function mobilePreview(url: string) {
+    el('banner-image-mobile').value = url;
+    el('mobile-preview').hidden = !url;
+    el('mobile-preview').src = url ? assetUrl(url) : '';
+  }
+
+  function placementChanged() {
+    const value = el('banner-placement').value;
+    el('placement-hint').textContent = HINTS[value] || '';
+    el('mobile-group').hidden = value !== 'header';
   }
 
   function openModal() {
     form.reset();
-    preview('');
+    preview([]);
+    mobilePreview('');
+    placementChanged();
     modal.classList.add('active');
   }
   const closeModal = () => modal.classList.remove('active');
@@ -844,49 +893,87 @@ import DashboardLayout from '../../../layouts/DashboardLayout.astro';
     else alert(res ? await errorText(res, fail) : 'Terjadi kesalahan.');
   }
 
-  async function upload(file?: File) {
-    if (!file) return;
+  async function uploadOne(file: File): Promise<string | null> {
     const body = new FormData();
     body.append('image', file);
-    busy('Mengunggah Foto...');
     try {
       const res = await api('/upload', { method: 'POST', body });
-      if (res.ok) preview((await res.json()).url);
-      else alert(await errorText(res, 'Gagal mengunggah foto.'));
+      if (res.ok) return (await res.json()).url;
+      alert(await errorText(res, `Gagal mengunggah ${file.name}.`));
     } catch {
       alert('Terjadi kesalahan saat upload gambar.');
-    } finally {
-      busy(null);
     }
+    return null;
+  }
+
+  async function upload(files?: FileList | File[] | null) {
+    const list = [...(files || [])];
+    if (!list.length) return;
+    const urls: string[] = [];
+    // Urutkan sesuai nama berkas (slide-1, slide-2, ...) supaya urutan carousel benar
+    list.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    for (const [n, file] of list.entries()) {
+      busy(list.length > 1 ? `Mengunggah ${n + 1}/${list.length}...` : 'Mengunggah Foto...');
+      const url = await uploadOne(file);
+      if (url) urls.push(url);
+    }
+    busy(null);
+    if (urls.length) preview(urls);
   }
 
   el('btn-add-banner').addEventListener('click', openModal);
   el('modal-close').addEventListener('click', closeModal);
   el('btn-cancel').addEventListener('click', closeModal);
   modal.addEventListener('click', (e: Event) => { if (e.target === modal) closeModal(); });
-  fileInput.addEventListener('change', () => upload(fileInput.files?.[0]));
+  fileInput.addEventListener('change', () => upload(fileInput.files));
   dropzone.addEventListener('dragover', (e) => e.preventDefault());
-  dropzone.addEventListener('drop', (e) => { e.preventDefault(); upload(e.dataTransfer?.files[0]); });
+  dropzone.addEventListener('drop', (e) => { e.preventDefault(); upload(e.dataTransfer?.files); });
+  el('banner-placement').addEventListener('change', placementChanged);
+  el('mobile-file-input').addEventListener('change', async () => {
+    const file = el('mobile-file-input').files?.[0];
+    if (!file) return;
+    busy('Mengunggah gambar HP...');
+    const url = await uploadOne(file);
+    busy(null);
+    if (url) mobilePreview(url);
+  });
+  el('banner-image-mobile').addEventListener('input', () => {
+    const v = el('banner-image-mobile').value.trim();
+    el('mobile-preview').hidden = !v;
+    if (v) el('mobile-preview').src = assetUrl(v);
+  });
   el('btn-change-img').addEventListener('click', (e: Event) => { e.stopPropagation(); fileInput.click(); });
   el('banner-image-url').addEventListener('input', () => {
     const value = el('banner-image-url').value.trim();
-    if (value) preview(value);
+    if (value) preview([value]);
   });
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (!imageUrl) return alert('Silakan unggah foto poster atau masukkan URL gambar!');
-    busy('Menyimpan...');
-    const res = await sendJSON('/admin/banners', 'POST', {
-      title: el('banner-title').value.trim(),
-      image_url: imageUrl,
-      target_url: el('banner-target-url').value.trim(),
-      is_active: el('banner-is-active').checked,
-      placement: el('banner-placement').value,
-    }).catch(() => null);
+    if (!images.length) return alert('Silakan unggah foto poster atau masukkan URL gambar!');
+    const title = el('banner-title').value.trim();
+    const placement = el('banner-placement').value;
+    const mobile = placement === 'header' ? el('banner-image-mobile').value.trim() : '';
+    // Satu poster per gambar; untuk beberapa gambar judulnya diberi nomor urut
+    for (const [n, image] of images.entries()) {
+      busy(images.length > 1 ? `Menyimpan ${n + 1}/${images.length}...` : 'Menyimpan...');
+      const res = await sendJSON('/admin/banners', 'POST', {
+        title: images.length > 1 ? `${title} ${n + 1}` : title,
+        image_url: image,
+        image_mobile_url: mobile,
+        target_url: el('banner-target-url').value.trim(),
+        is_active: el('banner-is-active').checked,
+        placement,
+      }).catch(() => null);
+      if (!res?.ok) {
+        busy(null);
+        load();
+        return alert(res ? await errorText(res, 'Gagal menyimpan poster.') : 'Terjadi kesalahan saat menyimpan poster.');
+      }
+    }
     busy(null);
-    if (res?.ok) { closeModal(); load(); }
-    else alert(res ? await errorText(res, 'Gagal menyimpan poster.') : 'Terjadi kesalahan saat menyimpan poster.');
+    closeModal();
+    load();
   });
 
   load();

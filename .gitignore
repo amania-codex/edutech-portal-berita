@@ -35,3 +35,6 @@ backend/public/uploads/*
 .idea/
 .vscode/
 Thumbs.db
+
+# Arsip kiriman (materi iklan, dll.) jangan ikut ter-commit
+*.zip

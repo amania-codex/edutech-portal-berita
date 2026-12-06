@@ -1,23 +1,140 @@
 ---
-// Poster/iklan dari Dashboard > Kelola Poster
+// Poster/iklan dari Dashboard > Kelola Poster.
+// header   : satu area lebar di kepala situs; beberapa poster tampil bergantian.
+//            Di HP pindah ke bawah logo dan memakai "gambar versi HP" bila ada.
+// carousel : beberapa gambar potret bergeser otomatis (bisa digeser/diklik titiknya).
+// tengah / samping : poster ditampilkan berurutan.
 import { bannerLink, type Banner } from '../lib/site';
 
 export interface Props {
   banners: Banner[];
-  variant: 'header' | 'tengah' | 'samping';
+  variant: 'header' | 'tengah' | 'samping' | 'carousel';
 }
 const { banners, variant } = Astro.props;
+const list = variant === 'carousel' ? [...banners].sort((a, b) => a.id - b.id) : banners;
 ---
 
-{banners.map((b) => {
+{list.length > 0 && variant === 'header' && (
+  <div class="poster-box poster-header" data-rotate={list.length > 1 ? '6000' : undefined} aria-label="Iklan">
+    {list.map((b, i) => {
+      const link = bannerLink(b);
+      return (
+        <a class:list={['poster-slot', { 'is-active': i === 0 }]} href={link.href} target={link.target} rel={link.rel} title={b.title} data-banner={b.id} aria-hidden={i === 0 ? undefined : 'true'} tabindex={i === 0 ? undefined : -1}>
+          <span class="ad-label">IKLAN</span>
+          <picture>
+            {b.imageMobileUrl && <source media="(max-width: 980px)" srcset={b.imageMobileUrl} />}
+            <img src={b.imageUrl} alt={b.title} loading={i === 0 ? 'eager' : 'lazy'} />
+          </picture>
+        </a>
+      );
+    })}
+  </div>
+)}
+
+{list.length > 0 && variant === 'carousel' && (
+  <div class="poster-box poster-carousel" data-carousel role="region" aria-roledescription="carousel" aria-label="Iklan">
+    <div class="carousel-track">
+      {list.map((b, i) => {
+        const link = bannerLink(b);
+        return (
+          <a class="poster-slot carousel-slide" href={link.href} target={link.target} rel={link.rel} title={b.title} data-banner={b.id} draggable="false" aria-label={`${b.title} (${i + 1} dari ${list.length})`}>
+            <img src={b.imageUrl} alt={b.title} loading="lazy" draggable="false" />
+          </a>
+        );
+      })}
+    </div>
+    <span class="ad-label">IKLAN</span>
+    {list.length > 1 && (
+      <>
+        <button type="button" class="carousel-nav prev" aria-label="Iklan sebelumnya">‹</button>
+        <button type="button" class="carousel-nav next" aria-label="Iklan berikutnya">›</button>
+        <div class="carousel-dots">
+          {list.map((_, i) => <button type="button" class:list={{ on: i === 0 }} aria-label={`Iklan ${i + 1}`}></button>)}
+        </div>
+      </>
+    )}
+  </div>
+)}
+
+{(variant === 'tengah' || variant === 'samping') && list.map((b) => {
   const link = bannerLink(b);
   return (
     <a class={`poster-slot poster-${variant}`} href={link.href} target={link.target} rel={link.rel} title={b.title} data-banner={b.id}>
       <span class="ad-label">IKLAN</span>
-      <img src={b.imageUrl} alt={b.title} loading={variant === 'header' ? 'eager' : 'lazy'} />
+      <img src={b.imageUrl} alt={b.title} loading="lazy" />
     </a>
   );
 })}
+
+<script>
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Header: beberapa poster bergantian (memudar)
+  document.querySelectorAll<HTMLElement>('[data-rotate]').forEach((box) => {
+    const slots = [...box.querySelectorAll<HTMLElement>(':scope > .poster-slot')];
+    if (slots.length < 2) return;
+    let i = 0;
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const show = (n: number) => {
+      i = (n + slots.length) % slots.length;
+      slots.forEach((s, j) => {
+        s.classList.toggle('is-active', j === i);
+        if (j === i) { s.removeAttribute('aria-hidden'); s.removeAttribute('tabindex'); }
+        else { s.setAttribute('aria-hidden', 'true'); s.setAttribute('tabindex', '-1'); }
+      });
+    };
+    const start = () => { clearInterval(timer); timer = setInterval(() => show(i + 1), Number(box.dataset.rotate) || 6000); };
+    box.addEventListener('mouseenter', () => clearInterval(timer));
+    box.addEventListener('mouseleave', start);
+    document.addEventListener('visibilitychange', () => (document.hidden ? clearInterval(timer) : start()));
+    start();
+  });
+
+  // Carousel: geser otomatis, tombol, titik, dan usap di HP
+  document.querySelectorAll<HTMLElement>('[data-carousel]').forEach((box) => {
+    const track = box.querySelector<HTMLElement>('.carousel-track')!;
+    const slides = track.children.length;
+    if (slides < 2) return;
+    const dots = [...box.querySelectorAll<HTMLButtonElement>('.carousel-dots button')];
+    let i = 0;
+    let timer: ReturnType<typeof setInterval> | undefined;
+    let startX = 0;
+    let dx = 0;
+    let dragging = false;
+    let moved = false;
+    const go = (n: number) => {
+      i = (n + slides) % slides;
+      track.style.transition = reduce ? 'none' : '';
+      track.style.transform = `translateX(${-i * 100}%)`;
+      dots.forEach((d, j) => d.classList.toggle('on', j === i));
+    };
+    const start = () => { clearInterval(timer); timer = setInterval(() => go(i + 1), 4500); };
+    box.querySelector('.prev')?.addEventListener('click', () => { go(i - 1); start(); });
+    box.querySelector('.next')?.addEventListener('click', () => { go(i + 1); start(); });
+    dots.forEach((d, j) => d.addEventListener('click', () => { go(j); start(); }));
+    box.addEventListener('mouseenter', () => clearInterval(timer));
+    box.addEventListener('mouseleave', start);
+    const x = (e: TouchEvent | PointerEvent) => ('touches' in e ? e.touches[0].clientX : e.clientX);
+    track.addEventListener('touchstart', (e) => { dragging = true; moved = false; startX = x(e); dx = 0; clearInterval(timer); track.style.transition = 'none'; }, { passive: true });
+    track.addEventListener('touchmove', (e) => {
+      if (!dragging) return;
+      dx = x(e) - startX;
+      if (Math.abs(dx) > 6) moved = true;
+      track.style.transform = `translateX(calc(${-i * 100}% + ${dx}px))`;
+    }, { passive: true });
+    track.addEventListener('touchend', () => {
+      if (!dragging) return;
+      dragging = false;
+      const w = box.offsetWidth;
+      if (dx < -w * 0.15) go(i + 1); else if (dx > w * 0.15) go(i - 1); else go(i);
+      start();
+    });
+    // Usapan tidak dianggap klik ke tautan iklan
+    track.addEventListener('click', (e) => { if (moved) { e.preventDefault(); moved = false; } }, true);
+    document.addEventListener('visibilitychange', () => (document.hidden ? clearInterval(timer) : start()));
+    start();
+  });
+</script>
 
 <style is:global>
   .poster-slot {
@@ -32,8 +149,10 @@ const { banners, variant } = Astro.props;
     width: 100%;
     height: auto;
   }
-  .poster-slot .ad-label {
+  .poster-slot .ad-label,
+  .poster-box > .ad-label {
     position: absolute;
+    z-index: 2;
     top: 4px;
     right: 6px;
     padding: 1px 5px;
@@ -42,6 +161,7 @@ const { banners, variant } = Astro.props;
     color: #fff !important;
     font-size: 8px;
     letter-spacing: 1px;
+    pointer-events: none;
   }
   .poster-tengah {
     margin: 18px 0 27px;
@@ -51,21 +171,139 @@ const { banners, variant } = Astro.props;
     max-height: 240px;
     object-fit: contain;
   }
+
+  /* ---------- Header: poster bertumpuk di satu sel, yang aktif tampil ---------- */
   .poster-header {
+    display: grid;
+    /* satu sel seukuran kotak; poster yang lebih tinggi tidak memperbesarnya */
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
     flex: 1;
-    max-width: 690px;
-    height: 64px;
+    max-width: 720px;
+    height: 72px;
     margin: auto 18px;
+  }
+  .poster-header > .poster-slot {
+    grid-area: 1 / 1;
+    min-height: 0;
     background: transparent;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.6s ease, visibility 0.6s;
+  }
+  .poster-header > .poster-slot.is-active {
+    opacity: 1;
+    visibility: visible;
+  }
+  .poster-header picture,
+  .poster-header img {
+    display: block;
+    width: 100%;
+    height: 100%;
   }
   .poster-header img {
-    height: 100%;
-    width: 100%;
     object-fit: contain;
   }
+  /* HP & tablet: pindah ke baris sendiri di bawah logo, selebar layar */
   @media (max-width: 980px) {
+    /* Tinggi tetap (rasio gambar versi HP 640×200) supaya poster lain tidak membuatnya melar */
     .poster-header {
-      display: none;
+      order: 10;
+      flex: 0 0 100%;
+      max-width: none;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 16 / 5;
+      max-height: 160px;
+      margin: 18px 0 2px;
+      overflow: visible;
     }
+    .poster-header > .poster-slot {
+      overflow: visible;
+    }
+    /* Label "IKLAN" di atas gambar, tidak menutupi tombol pada banner */
+    .poster-header .poster-slot .ad-label {
+      top: -14px;
+      right: 0;
+      padding: 0;
+      background: none;
+      color: rgba(255, 255, 255, 0.6) !important;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .poster-header > .poster-slot {
+      transition: none;
+    }
+  }
+
+  /* ---------- Carousel samping (gambar potret, mis. 1000×1600) ---------- */
+  .poster-carousel {
+    position: relative;
+    overflow: hidden;
+    border-radius: 8px;
+    background: var(--color-bg-hover, #eef2f7);
+    touch-action: pan-y;
+  }
+  .carousel-track {
+    display: flex;
+    transition: transform 0.45s ease;
+    will-change: transform;
+  }
+  .carousel-slide {
+    flex: 0 0 100%;
+    border-radius: 0;
+    background: transparent;
+  }
+  .carousel-slide img {
+    user-select: none;
+    -webkit-user-drag: none;
+  }
+  .carousel-nav {
+    position: absolute;
+    top: 50%;
+    z-index: 2;
+    width: 34px;
+    height: 34px;
+    transform: translateY(-50%);
+    border: 0;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.45);
+    color: #fff;
+    font-size: 22px;
+    line-height: 32px;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .carousel-nav.prev { left: 8px; }
+  .carousel-nav.next { right: 8px; }
+  .poster-carousel:hover .carousel-nav,
+  .carousel-nav:focus-visible { opacity: 1; }
+  @media (hover: none) {
+    .carousel-nav { display: none; }
+  }
+  .carousel-dots {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 10px;
+    z-index: 2;
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+  }
+  .carousel-dots button {
+    width: 8px;
+    height: 8px;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.7);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25);
+    cursor: pointer;
+    transition: width 0.2s, background 0.2s;
+  }
+  .carousel-dots button.on {
+    width: 20px;
+    background: #fff;
   }
 </style>
