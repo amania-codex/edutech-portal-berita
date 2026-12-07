@@ -135,7 +135,8 @@ const cachedCategories = cached(5, loadCategories);
 /** Daftar kategori. fresh=true melewati cache (mis. untuk kategori yang baru dibuat). */
 export const getCategories = (fresh = false) => (fresh ? loadCategories() : cachedCategories());
 
-export const getTrending = cached(30, () => getNews('/news/trending?limit=5'));
+// 5 detik: berita yang dihapus/ditarik cepat hilang dari kotak Trending
+export const getTrending = cached(5, () => getNews('/news/trending?limit=5'));
 
 /** GET yang boleh gagal dengan 404 (mengembalikan null), mis. berita yang sudah dihapus. */
 export async function apiFind(path: string): Promise<any | null> {
