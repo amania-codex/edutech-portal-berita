@@ -167,21 +167,19 @@ const isCategory = (slug: string) =>
     });
   }
 
-  // Client-side auth check: call /auth/profile to see if user is logged in
+  // Cek login di sisi klien lewat /auth/session (selalu 200, tamu → null; tanpa 401 di console)
   (async function checkAuth() {
     try {
-      const res = await fetch(`${API_BASE}/auth/profile`, { credentials: 'include' });
+      const user = await (window.__session ??= fetch(`${API_BASE}/auth/session`, { credentials: 'include', cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((d) => (d && d.loggedIn && d.user ? d.user : null)).catch(() => null));
       const authBtn = document.getElementById('authBtn');
       const authBtnText = document.getElementById('authBtnText');
       const ticketLink = document.getElementById('ticketNavLink');
 
-      if (res.ok) {
-        const data = await res.json();
-        const user = data.user || data;
+      if (user) {
         const initial = (user.name || 'U').charAt(0).toUpperCase();
 
         if (authBtn) {
-          authBtn.href = ['admin', 'editor', 'penulis'].includes(user.role) ? '/dashboard' : '/user';
+          authBtn.href = ['admin', 'editor', 'penulis', 'kontributor'].includes(user.role) ? '/dashboard' : '/user';
           authBtn.title = 'Ke Dashboard';
         }
         if (authBtnText) {
@@ -196,7 +194,7 @@ const isCategory = (slug: string) =>
           ticketLink.style.display = '';
         }
       }
-      // If not ok (401/403), keep default "Masuk" link
+      // Tamu: tombol "Masuk" tetap
     } catch (e) {
       // Network error or backend down — keep "Masuk" link
     }

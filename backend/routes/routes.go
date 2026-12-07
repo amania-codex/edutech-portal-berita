@@ -62,6 +62,7 @@ func Setup(app *fiber.App) {
 	api.Get("/auth/google/callback", limiter.New(limiter.Config{Max: 30, Expiration: 1 * time.Minute}), handlers.GoogleCallback)
 	api.Post("/auth/forgot-password", authLimiter, handlers.ForgotPassword)
 	api.Post("/auth/reset-password", authLimiter, handlers.ResetPassword)
+	api.Get("/auth/session", handlers.GetSession) // halaman publik: selalu 200
 	api.Get("/auth/me", middleware.Protected(), handlers.GetMe)
 	api.Get("/auth/profile", middleware.Protected(), handlers.GetMe) // dipakai layout frontend
 	api.Put("/auth/password", middleware.Protected(), handlers.ChangePassword)

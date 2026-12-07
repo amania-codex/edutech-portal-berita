@@ -668,6 +668,7 @@ const shortDate = (d: string) =>
 
 <script>
   import { API_BASE } from "../../lib/config";
+  import { getSessionUser } from "../../lib/session";
 
   // Tautan bagikan memakai alamat halaman sebenarnya
   const pageUrl = window.location.href.split("#")[0];
@@ -714,10 +715,11 @@ const shortDate = (d: string) =>
     if (text) text.textContent = saved ? "Tersimpan" : "Simpan Berita";
   }
 
-  // 200 hanya bila pengguna sudah masuk
-  fetch(`${API_BASE}/user/bookmarks/${newsId}`, { credentials: "include" })
+  // Tombol simpan & riwayat baca hanya untuk pengguna yang sudah masuk (tamu: tidak ada permintaan 401)
+  getSessionUser()
+    .then((user) => (user ? fetch(`${API_BASE}/user/bookmarks/${newsId}`, { credentials: "include" }) : null))
     .then(async (res) => {
-      if (!res.ok || !bmBtn) return;
+      if (!res || !res.ok || !bmBtn) return;
       showBookmark(!!(await res.json()).bookmarked);
       bmBtn.hidden = false;
       fetch(`${API_BASE}/user/history`, {

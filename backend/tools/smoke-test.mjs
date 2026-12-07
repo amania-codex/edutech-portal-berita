@@ -55,6 +55,14 @@ check('cookie login HttpOnly', /httponly/i.test(login.headers.get('set-cookie') 
 const me = await call('GET', '/api/auth/profile', { cookie: admin });
 check('profil admin (dipakai layout dashboard)', me.status === 200 && me.data.role === 'admin' && me.data.id > 0, me.data);
 check('profil tanpa login ditolak', (await call('GET', '/api/auth/profile')).status === 401);
+// Cek sesi untuk halaman publik: selalu 200 (tamu tidak memunculkan 401 di console browser)
+r = await call('GET', '/api/auth/session');
+check('sesi tamu: 200 & loggedIn false', r.status === 200 && r.data.loggedIn === false && !r.data.user, r.data);
+check('sesi tidak di-cache', /no-store/.test(r.headers.get('cache-control') || ''));
+r = await call('GET', '/api/auth/session', { cookie: admin });
+check('sesi admin: loggedIn true + data pengguna', r.status === 200 && r.data.loggedIn === true && r.data.user?.role === 'admin' && r.data.user?.id === me.data.id && !('password' in r.data.user), r.data);
+r = await call('GET', '/api/auth/session', { cookie: 'auth_token=eyJhbGciOiJub25lIn0.eyJ1c2VySWQiOjEsInJvbGUiOiJhZG1pbiJ9.' });
+check('sesi token palsu: 200 & loggedIn false', r.status === 200 && r.data.loggedIn === false, r.data);
 
 const email = `uji-${run}@contoh.id`;
 const reg = await call('POST', '/api/auth/register', { body: { name: 'Pengguna Uji', email, password: 'rahasia123' } });
@@ -516,6 +524,7 @@ check('admin: tidak bisa menonaktifkan diri', (await call('PUT', `/api/admin/use
 r = await call('PUT', `/api/admin/users/${penB.id}`, { cookie: admin, body: { suspended: true } });
 check('admin: nonaktifkan akun', r.status === 200 && r.data.suspended === true, r.data);
 check('akun nonaktif: sesi lama langsung ditolak', (await call('GET', '/api/auth/profile', { cookie: penB.cookie })).status === 401);
+check('akun nonaktif: sesi publik dianggap tamu', (await call('GET', '/api/auth/session', { cookie: penB.cookie })).data.loggedIn === false);
 check('akun nonaktif: tidak bisa masuk', (await call('POST', '/api/auth/login', { body: { email: penB.email, password: 'rahasia-redaksi' } })).status === 403);
 check('akun aktif lagi bisa masuk', (await call('PUT', `/api/admin/users/${penB.id}`, { cookie: admin, body: { suspended: false } })).status === 200 && (await call('POST', '/api/auth/login', { body: { email: penB.email, password: 'rahasia-redaksi' } })).status === 200);
 check('admin: reset password', (await call('PUT', `/api/admin/users/${penB.id}`, { cookie: admin, body: { password: 'password-baru-1' } })).status === 200 && (await call('POST', '/api/auth/login', { body: { email: penB.email, password: 'password-baru-1' } })).status === 200);

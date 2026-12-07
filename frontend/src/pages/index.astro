@@ -509,10 +509,12 @@ const displayEvents = eventsList
 <script>
   import { API_BASE } from "../lib/config";
   import { normalizeNews } from "../lib/news";
+  import { getSessionUser } from "../lib/session";
 
-  // Rekomendasi pribadi dari riwayat baca (backend: GET /api/user/recommendations)
-  fetch(`${API_BASE}/user/recommendations?limit=6`, { credentials: "include" })
-    .then((res) => (res.ok ? res.json() : []))
+  // Rekomendasi pribadi dari riwayat baca (backend: GET /api/user/recommendations) — hanya bila sudah masuk
+  getSessionUser()
+    .then((user) => (user ? fetch(`${API_BASE}/user/recommendations?limit=6`, { credentials: "include" }) : null))
+    .then((res) => (res && res.ok ? res.json() : []))
     .then((list: any[]) => {
       if (!Array.isArray(list) || list.length < 3) return;
       const grid = document.getElementById("for-you-grid");

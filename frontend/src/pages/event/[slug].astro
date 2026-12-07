@@ -540,7 +540,7 @@ const quotaPercent = event.quota > 0 ? Math.min(100, Math.round((registeredCount
     }
 
     // Isi otomatis bila pengguna sudah masuk
-    fetch(`${API_BASE}/auth/profile`, { credentials: 'include' }).then(r => r.ok ? r.json() : null).then(u => {
+    (window.__session ??= fetch(`${API_BASE}/auth/session`, { credentials: 'include', cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((d) => (d && d.loggedIn && d.user ? d.user : null)).catch(() => null)).then(u => {
       const n = document.getElementById('reg-name'), m = document.getElementById('reg-email');
       if (u && n && !n.value) n.value = u.name || '';
       if (u && m && !m.value) m.value = u.email || '';

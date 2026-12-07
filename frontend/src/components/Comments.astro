@@ -345,10 +345,8 @@ const { newsId } = Astro.props;
 
   (async function checkUserAuth() {
     try {
-      const res = await fetch(`${API_BASE}/auth/profile`, { credentials: 'include' });
-      if (res.ok) {
-        const u = await res.json();
-        const user = u.user || u;
+      const user = await (window.__session ??= fetch(`${API_BASE}/auth/session`, { credentials: 'include', cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((d) => (d && d.loggedIn && d.user ? d.user : null)).catch(() => null));
+      {
         if (user && user.id) {
           isLoggedIn = true;
           userId = user.id;

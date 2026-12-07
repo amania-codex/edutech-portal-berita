@@ -373,3 +373,20 @@ func ResetPassword(c *fiber.Ctx) error {
 
 	return c.JSON(fiber.Map{"success": true, "message": "Password berhasil direset. Silakan login."})
 }
+// GetSession - GET /api/auth/session
+// Pemeriksaan login untuk halaman publik: selalu 200 (pengunjung tamu → loggedIn:false),
+// supaya browser tidak mencatat 401 di console untuk setiap pengunjung yang belum masuk.
+func GetSession(c *fiber.Ctx) error {
+	c.Set("Cache-Control", "no-store")
+	claims := optionalClaims(c)
+	if claims == nil {
+		return c.JSON(fiber.Map{"loggedIn": false})
+	}
+	var u models.User
+	if err := database.DB.Select("id", "name", "email", "role", "avatar").Where("id = ?", claims.UserID).Limit(1).Find(&u).Error; err != nil || u.ID == 0 {
+		return c.JSON(fiber.Map{"loggedIn": false})
+	}
+	return c.JSON(fiber.Map{"loggedIn": true, "user": fiber.Map{
+		"id": u.ID, "name": u.Name, "email": u.Email, "role": u.Role, "avatar": u.Avatar,
+	}})
+}
