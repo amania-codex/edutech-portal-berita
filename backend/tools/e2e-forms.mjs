@@ -138,7 +138,6 @@ try {
   await fill('#category', 'Pendidikan');
   await fill('#tags', `uji${run}, Form Uji`);
   await fill('#author', 'Redaksi Uji');
-  await fill('#status', 'published');
   await click('#publish-btn');
   check('tulis: terbit lalu kembali ke daftar', await until(`location.pathname.startsWith('/dashboard/news') && !location.pathname.includes('create')`, 12000));
   const created = await (await api(`/news/slug/${slug}?track=0`)).json().catch(() => ({}));
@@ -365,7 +364,6 @@ try {
   check('penulis: isian nama penulis & unggulan disembunyikan', (await ev(`getComputedStyle(document.getElementById('author').closest('.sb-field')).display === 'none' && getComputedStyle(document.getElementById('is-featured').closest('.sb-section')).display === 'none'`)) === true);
   await ev(`(() => { const t = document.getElementById('post-title'); t.textContent = ${js(writerTitle)}; t.dispatchEvent(new Event('input')); document.querySelector('.block-para').innerHTML = 'Isi tulisan penulis uji.'; return true; })()`);
   await fill('#category', 'Pendidikan');
-  await fill('#status', 'published');
   await click('#publish-btn');
   check('penulis: terbitkan berita', await until(`location.pathname.startsWith('/dashboard/news') && !location.pathname.includes('create')`, 12000));
   const writerNews = await (await api(`/news/slug/${slug.replace(/^berita-uji-form/, 'tulisan-penulis-uji')}?track=0`)).json().catch(() => ({}));

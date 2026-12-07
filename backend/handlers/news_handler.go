@@ -422,6 +422,7 @@ func CreateNews(c *fiber.Ctx) error {
 	if err := c.BodyParser(&input); err != nil {
 		return c.Status(400).JSON(fiber.Map{"success": false, "error": "Format tidak valid."})
 	}
+	input.Content = sanitizeContent(input.Content)
 	if strings.TrimSpace(input.Title) == "" {
 		return c.Status(400).JSON(fiber.Map{"success": false, "error": "Judul wajib diisi."})
 	}
@@ -521,6 +522,7 @@ func UpdateNews(c *fiber.Ctx) error {
 	if err := c.BodyParser(&input); err != nil {
 		return c.Status(400).JSON(fiber.Map{"success": false, "error": "Format tidak valid."})
 	}
+	input.Content = sanitizeContent(input.Content)
 	if claims.Role == models.RolePenulis || claims.Role == models.RoleKontributor {
 		input.Author = ""
 		input.IsFeatured, input.IsTrending = nil, nil

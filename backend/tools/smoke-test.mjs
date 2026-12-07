@@ -59,6 +59,14 @@ const reg = await call('POST', '/api/auth/register', { body: { name: 'Pengguna U
 const user = cookieOf(reg);
 check('daftar pengguna', reg.status === 200 && user.startsWith('auth_token='), reg.data);
 check('email ganda ditolak', (await call('POST', '/api/auth/register', { body: { name: 'Ganda', email, password: 'rahasia123' } })).status >= 400);
+check('daftar: email tidak valid ditolak', (await call('POST', '/api/auth/register', { body: { name: 'Salah', email: 'bukan-email', password: 'rahasia123' } })).status === 400);
+check('daftar: nama terlalu panjang ditolak', (await call('POST', '/api/auth/register', { body: { name: 'N'.repeat(101), email: `panjang-${run}@contoh.id`, password: 'rahasia123' } })).status === 400);
+{
+  const messy = `  Rapi-${run}@Contoh.ID `;
+  const reg2 = await call('POST', '/api/auth/register', { body: { name: 'Email Rapi', email: messy, password: 'rahasia123' } });
+  check('daftar: email berspasi/huruf besar diterima', reg2.status === 200, reg2.data);
+  check('login: email dirapikan (spasi & huruf besar) tetap cocok', (await call('POST', '/api/auth/login', { body: { email: ` RAPI-${run}@contoh.id `, password: 'rahasia123' } })).status === 200);
+}
 for (const [m, p] of [['GET', '/api/admin/stats'], ['GET', '/api/admin/banners'], ['GET', '/api/comments'], ['POST', '/api/news'], ['POST', '/api/categories']]) {
   check(`${m} ${p}: tanpa login 401`, (await call(m, p, { body: m === 'POST' ? {} : undefined })).status === 401);
   check(`${m} ${p}: pengguna biasa 403`, (await call(m, p, { cookie: user, body: m === 'POST' ? {} : undefined })).status === 403);
@@ -87,6 +95,16 @@ check('gambar unggahan bisa dibuka', img.status === 200 && /^image/.test(img.hea
 check('unggah tanpa login ditolak', (await upload()).status === 401);
 check('unggah bukan gambar ditolak', (await upload(admin, 'x.exe', Buffer.from('MZ'))).status === 400);
 check('unggah gambar palsu ditolak', (await upload(admin, 'x.png', Buffer.from('bukan gambar'))).status === 400);
+// Foto WebP (umum dari HP) harus bisa diunggah
+{
+  const fsMod = await import('node:fs');
+  const dir = new URL('../public/uploads/wp/2026/11/', import.meta.url);
+  const webp = fsMod.existsSync(dir) ? fsMod.readdirSync(dir).find((f) => f.endsWith('.webp')) : null;
+  if (webp) {
+    const w = await upload(admin, 'foto.webp', fsMod.readFileSync(new URL(webp, dir)));
+    check('unggah foto WebP', w.status === 200 && /^\/uploads\/.+\.jpg$/.test(w.data.url || ''), w.data);
+  }
+}
 
 // ---------- berita ----------
 const title = `Berita Uji ${run}`;
@@ -101,6 +119,17 @@ const twin = await make();
 check('judul sama → slug unik', twin.status === 201 && twin.data.data.slug !== art.slug, twin.data?.data?.slug);
 const draft = await make({ title: `Draft Uji ${run}`, status: 'draft' });
 const draftArt = draft.data.data || {};
+// Isi berita dibersihkan dari kode berbahaya, format & embed YouTube tetap
+let xr = await call('POST', '/api/news', { cookie: admin, body: { title: `Uji Keamanan ${run}`, status: 'draft', content: '<p>Aman <strong>tebal</strong></p><script>alert(1)</script><img src="x" onerror="alert(1)"><a href="javascript:alert(1)">x</a><iframe src="https://situs-jahat.example/"></iframe><div class="embed"><iframe src="https://www.youtube.com/embed/aqz-KE-bpKQ" allowfullscreen></iframe></div><figure style="width:60%; text-align:center;"><img src="/uploads/a.png" alt=""></figure>' } });
+{
+  const html = xr.data.data?.content || '';
+  check('isi berita: script/onerror/javascript:/iframe asing dibuang', xr.status === 201 && !/<script|onerror|javascript:|situs-jahat/i.test(html), html);
+  check('isi berita: format, embed YouTube & ukuran foto tetap', /<strong>tebal<\/strong>/.test(html) && html.includes('youtube.com/embed/aqz-KE-bpKQ') && /width:\s*60%/.test(html), html);
+  const id = xr.data.data?.ID;
+  xr = await call('PUT', `/api/news/${id}`, { cookie: admin, body: { content: '<p>ubah</p><img src=x onerror=alert(2)>' } });
+  check('isi berita: dibersihkan juga saat diubah', xr.status === 200 && !/onerror/i.test(xr.data.data?.content || ''), xr.data.data?.content);
+  await call('DELETE', `/api/news/${id}`, { cookie: admin });
+}
 check('simpan draft', draft.status === 201 && draftArt.isPublished === false, draftArt.isPublished);
 check('draft tersembunyi dari publik (slug)', (await call('GET', `/api/news/slug/${draftArt.slug}`)).status === 404);
 check('draft tersembunyi dari publik (id)', (await call('GET', `/api/news/${draftArt.ID}`)).status === 404);
@@ -176,6 +205,10 @@ check('komentar tanpa login ditolak', (await call('POST', '/api/comments', { bod
 const cm = await call('POST', '/api/comments', { cookie: user, body: { news_id: art.ID, content: 'Artikel yang bagus sekali <b>x</b>' } });
 check('kirim komentar', cm.status === 201, cm.data);
 const reply = await call('POST', '/api/comments', { cookie: admin, body: { news_id: art.ID, content: 'Terima kasih banyak', parent_id: cm.data.data?.ID } });
+check('komentar: berita belum terbit ditolak', (await call('POST', '/api/comments', { cookie: user, body: { news_id: draftArt.ID, content: 'Komentar pada draf' } })).status === 404);
+check('komentar: berita tidak ada ditolak', (await call('POST', '/api/comments', { cookie: user, body: { news_id: 999999999, content: 'Komentar nyasar' } })).status === 404);
+check('komentar: terlalu panjang ditolak', (await call('POST', '/api/comments', { cookie: user, body: { news_id: art.ID, content: 'a'.repeat(2001) } })).status === 400);
+check('komentar: balasan ke komentar berita lain ditolak', (await call('POST', '/api/comments', { cookie: user, body: { news_id: twin.data.data?.ID, content: 'Balasan salah alamat', parent_id: cm.data.data?.ID } })).status === 400);
 check('balas komentar', reply.status === 201, reply.data);
 r = await call('GET', `/api/comments/news/${art.ID}`);
 check('komentar tampil beserta balasan', r.status === 200 && r.data.length === 1 && r.data[0].replies?.length === 1, r.data);

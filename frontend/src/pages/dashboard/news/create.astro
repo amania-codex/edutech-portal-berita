@@ -62,7 +62,8 @@ import { API_BASE, BACKEND_URL } from '../../../lib/config';
               <svg class="chevron-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>
             </button>
             <div class="sb-section-body" id="sec-summary">
-              <div class="sb-field">
+              <!-- Status ditentukan tombol "Terbitkan" / "Simpan Draft" di atas; isian ini disembunyikan -->
+              <div class="sb-field" style="display:none">
                 <label class="sb-label">Status Publikasi</label>
                 <select id="status" class="sb-select">
                   <option value="draft">Draft</option>
@@ -1399,7 +1400,9 @@ import { API_BASE, BACKEND_URL } from '../../../lib/config';
     indicator.textContent = 'Menyimpan...'; indicator.className = 'save-indicator saving';
     publishBtn.disabled = true; draftBtn.disabled = true;
 
-    const status = isDraft ? 'draft' : document.getElementById('status').value;
+    // Tombol utama selalu menerbitkan (kontributor: dikirim ke editor), tombol Simpan Draft selalu draf
+    const status = isDraft ? 'draft' : 'published';
+    document.getElementById('status').value = status;
     const data = {
       title,
       slug: document.getElementById('slug').value.trim() || undefined,

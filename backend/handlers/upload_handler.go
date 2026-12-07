@@ -9,6 +9,9 @@ import (
 
 	"github.com/disintegration/imaging"
 	"github.com/gofiber/fiber/v2"
+
+	// pembaca WebP (imaging hanya mengenal JPG/PNG/GIF/BMP/TIFF)
+	_ "golang.org/x/image/webp"
 )
 
 // UploadImage handles image uploads, compresses, and saves them

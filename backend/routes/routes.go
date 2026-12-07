@@ -118,7 +118,7 @@ func Setup(app *fiber.App) {
 	// Comment routes
 	api.Get("/comments", middleware.Protected(), middleware.AdminOnly(), handlers.GetComments)
 	api.Get("/comments/news/:newsId<int>", handlers.GetCommentsByNews)
-	api.Post("/comments", middleware.Protected(), handlers.CreateComment)
+	api.Post("/comments", limiter.New(limiter.Config{Max: 10, Expiration: 1 * time.Minute}), middleware.Protected(), handlers.CreateComment)
 	api.Post("/comments/:id<int>/like", middleware.Protected(), handlers.LikeComment)
 	api.Delete("/comments/:id<int>", middleware.Protected(), middleware.AdminOnly(), handlers.DeleteComment)
 

@@ -51,6 +51,7 @@ jobs:
         working-directory: backend
         run: |
           go vet ./...
+          go test ./...
           go build -o /tmp/server .
 
       - name: Jalankan backend

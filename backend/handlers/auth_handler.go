@@ -8,6 +8,7 @@ import (
 	"news-portal-backend/database"
 	"news-portal-backend/models"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
@@ -62,16 +63,21 @@ func Register(c *fiber.Ctx) error {
 		return c.Status(400).JSON(fiber.Map{"success": false, "error": "Format permintaan tidak valid."})
 	}
 
-	if len(input.Name) < 2 {
-		return c.Status(400).JSON(fiber.Map{"success": false, "error": "Nama minimal 2 karakter."})
+	input.Name = strings.TrimSpace(input.Name)
+	input.Email = strings.ToLower(strings.TrimSpace(input.Email))
+	if len([]rune(input.Name)) < 2 || len([]rune(input.Name)) > 100 {
+		return c.Status(400).JSON(fiber.Map{"success": false, "error": "Nama 2–100 karakter."})
+	}
+	if !validEmail(input.Email) {
+		return c.Status(400).JSON(fiber.Map{"success": false, "error": "Alamat email tidak valid."})
 	}
 	if len(input.Password) < 6 {
 		return c.Status(400).JSON(fiber.Map{"success": false, "error": "Password minimal 6 karakter."})
 	}
 
-	// Check duplicate email
+	// Check duplicate email (termasuk akun yang pernah dihapus, karena email harus unik)
 	var existing models.User
-	if err := database.DB.Where("email = ?", input.Email).First(&existing).Error; err == nil {
+	if err := database.DB.Unscoped().Where("email = ?", input.Email).First(&existing).Error; err == nil {
 		return c.Status(409).JSON(fiber.Map{"success": false, "error": "Email sudah terdaftar."})
 	}
 
@@ -121,6 +127,7 @@ func Login(c *fiber.Ctx) error {
 		return c.Status(400).JSON(fiber.Map{"success": false, "error": "Format permintaan tidak valid."})
 	}
 
+	input.Email = strings.ToLower(strings.TrimSpace(input.Email))
 	var user models.User
 	if err := database.DB.Where("email = ?", input.Email).First(&user).Error; err != nil {
 		return c.Status(401).JSON(fiber.Map{"success": false, "error": "Email atau password salah."})
@@ -244,8 +251,13 @@ func UpdateProfile(c *fiber.Ctx) error {
 		return c.Status(400).JSON(fiber.Map{"success": false, "error": "Format permintaan tidak valid."})
 	}
 
-	if len(input.Name) < 2 {
-		return c.Status(400).JSON(fiber.Map{"success": false, "error": "Nama minimal 2 karakter."})
+	input.Name = strings.TrimSpace(input.Name)
+	if len([]rune(input.Name)) < 2 || len([]rune(input.Name)) > 100 {
+		return c.Status(400).JSON(fiber.Map{"success": false, "error": "Nama 2–100 karakter."})
+	}
+	input.Avatar = strings.TrimSpace(input.Avatar)
+	if !safeURL(input.Avatar, true) {
+		return c.Status(400).JSON(fiber.Map{"success": false, "error": "Alamat foto profil tidak valid."})
 	}
 
 	var dbUser models.User
@@ -279,6 +291,7 @@ func ForgotPassword(c *fiber.Ctx) error {
 		return c.Status(400).JSON(fiber.Map{"success": false, "error": "Format tidak valid"})
 	}
 
+	input.Email = strings.ToLower(strings.TrimSpace(input.Email))
 	var user models.User
 	if err := database.DB.Where("email = ?", input.Email).First(&user).Error; err != nil {
 		// Return success even if not found to prevent email enumeration
@@ -327,6 +340,7 @@ func ResetPassword(c *fiber.Ctx) error {
 		return c.Status(400).JSON(fiber.Map{"success": false, "error": "Password baru minimal 6 karakter"})
 	}
 
+	input.Email = strings.ToLower(strings.TrimSpace(input.Email))
 	var user models.User
 	if err := database.DB.Where("email = ?", input.Email).First(&user).Error; err != nil {
 		return c.Status(400).JSON(fiber.Map{"success": false, "error": "Kode tidak valid atau email salah."})

@@ -53,8 +53,24 @@ func CreateComment(c *fiber.Ctx) error {
 		return c.Status(400).JSON(fiber.Map{"success": false, "error": "Format tidak valid."})
 	}
 
-	if len(strings.TrimSpace(input.Content)) < 3 {
+	input.Content = strings.TrimSpace(input.Content)
+	if len(input.Content) < 3 {
 		return c.Status(400).JSON(fiber.Map{"success": false, "error": "Komentar terlalu pendek."})
+	}
+	if len([]rune(input.Content)) > 2000 {
+		return c.Status(400).JSON(fiber.Map{"success": false, "error": "Komentar maksimal 2000 karakter."})
+	}
+	// Hanya pada berita yang ada dan sudah terbit
+	var target models.Article
+	if err := database.DB.Select("id").Where("id = ? AND is_published = ?", input.NewsID, true).First(&target).Error; err != nil {
+		return c.Status(404).JSON(fiber.Map{"success": false, "error": "Berita tidak ditemukan."})
+	}
+	// Balasan harus untuk komentar pada berita yang sama
+	if input.ParentID != nil {
+		var parent models.Comment
+		if err := database.DB.Select("id", "news_id").First(&parent, *input.ParentID).Error; err != nil || parent.NewsID != input.NewsID {
+			return c.Status(400).JSON(fiber.Map{"success": false, "error": "Komentar yang dibalas tidak ditemukan."})
+		}
 	}
 
 	analysis := AnalyzeSentiment(input.Content)
