@@ -23,7 +23,7 @@ func saveRevision(a *models.Article, userID uint, userName, note string) {
 	}
 	// Simpan paling banyak 50 versi terakhir per berita
 	var old []uint
-	database.DB.Model(&models.ArticleRevision{}).Where("article_id = ?", a.ID).Order("id desc").Offset(maxRevisionsPerArticle).Pluck("id", &old)
+	database.DB.Model(&models.ArticleRevision{}).Where("article_id = ?", a.ID).Order("id desc").Offset(maxRevisionsPerArticle).Limit(10000).Pluck("id", &old) // MySQL: OFFSET wajib bersama LIMIT
 	if len(old) > 0 {
 		database.DB.Where("id IN ?", old).Delete(&models.ArticleRevision{})
 	}
@@ -108,9 +108,17 @@ func RestoreRevision(c *fiber.Ctx) error {
 		return c.Status(500).JSON(fiber.Map{"success": false, "error": "Gagal mengembalikan versi."})
 	}
 	syncArticleCategory(article.ID, oldCategory, categorySlugFor(rev.Category))
-	database.DB.First(&article, article.ID)
+	article = reloadArticle(article.ID)
 	note := "Dikembalikan ke versi " + rev.CreatedAt.In(wib).Format("02/01/2006 15:04") + " (" + rev.UserName + ")"
 	saveRevision(&article, claims.UserID, claims.Name, note)
 	logActivity(c, "pulihkan", "berita", article.ID, article.Title, note)
 	return c.JSON(fiber.Map{"success": true, "data": article})
+}
+
+// reloadArticle membaca ulang berita ke struct baru, agar kolom yang dikosongkan (NULL)
+// tidak tersisa dari nilai lama.
+func reloadArticle(id uint) models.Article {
+	var fresh models.Article
+	database.DB.First(&fresh, id)
+	return fresh
 }

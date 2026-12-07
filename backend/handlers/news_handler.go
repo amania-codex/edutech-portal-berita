@@ -606,8 +606,8 @@ func UpdateNews(c *fiber.Ctx) error {
 				updates["publish_at"] = t
 			}
 		} else if article.PublishAt != nil {
-			// nil bertipe agar tidak dianggap "tidak berubah" saat dibandingkan di bawah
-			updates["publish_at"] = (*time.Time)(nil)
+			// NULL eksplisit: nilai nil biasa akan dianggap "tidak berubah" saat dibandingkan di bawah
+			updates["publish_at"] = gorm.Expr("NULL")
 		}
 	}
 	if input.IsFeatured != nil {
@@ -687,7 +687,7 @@ func UpdateNews(c *fiber.Ctx) error {
 	} else if _, ok := updates["publish_at"]; ok {
 		action = "jadwalkan"
 	}
-	database.DB.First(&article, article.ID)
+	article = reloadArticle(article.ID)
 	detail := "Mengubah: " + strings.Join(changed, ", ")
 	if action == "jadwalkan" {
 		detail = "Terbit otomatis " + wibText(article.PublishAt)
@@ -772,7 +772,7 @@ func ReviewNews(c *fiber.Ctx) error {
 	if err := database.DB.Model(&models.Article{}).Where("id = ?", article.ID).Updates(updates).Error; err != nil {
 		return c.Status(500).JSON(fiber.Map{"success": false, "error": "Gagal menyimpan keputusan."})
 	}
-	database.DB.First(&article, article.ID)
+	article = reloadArticle(article.ID)
 	logActivity(c, action, "berita", article.ID, article.Title, detail)
 	return c.JSON(fiber.Map{"success": true, "data": article})
 }

@@ -254,7 +254,7 @@ r = await call('GET', '/api/comments', { cookie: admin });
 check('daftar komentar admin memuat judul berita', r.data.find((c) => c.ID === cm.data.data?.ID)?.news_title === `${title} Baru`, r.data?.[0]);
 
 r = await call('GET', '/api/admin/stats', { cookie: admin });
-check('statistik dashboard', r.status === 200 && r.data.news.total === r.data.news.published + r.data.news.draft && r.data.news.draft >= 1 && r.data.comments.total >= 2, r.data);
+check('statistik dashboard', r.status === 200 && r.data.news.total === r.data.news.published + r.data.news.draft + r.data.news.review + r.data.news.scheduled && r.data.news.draft >= 1 && r.data.comments.total >= 2, r.data);
 
 // ---------- akun pengguna ----------
 check('simpan berita', (await call('POST', '/api/user/bookmarks', { cookie: user, body: { news_id: art.ID } })).data.bookmarked === true);
