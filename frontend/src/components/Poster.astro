@@ -186,7 +186,8 @@ const list = variant === 'carousel' ? [...banners].sort((a, b) => a.id - b.id) :
     flex: 1;
     max-width: 720px;
     height: 72px;
-    margin: auto 18px;
+    /* sisa ruang dibagi rata kiri-kanan: logo di kiri, iklan di tengah, tombol rata kanan */
+    margin: auto;
   }
   .poster-header > .poster-slot {
     grid-area: 1 / 1;

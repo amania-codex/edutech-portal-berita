@@ -68,6 +68,7 @@ const email = `uji-${run}@contoh.id`;
 const reg = await call('POST', '/api/auth/register', { body: { name: 'Pengguna Uji', email, password: 'rahasia123' } });
 const user = cookieOf(reg);
 check('daftar pengguna', reg.status === 200 && user.startsWith('auth_token='), reg.data);
+check('daftar: pendaftar baru otomatis Pembaca (role user)', reg.data?.user?.role === 'user', reg.data);
 check('email ganda ditolak', (await call('POST', '/api/auth/register', { body: { name: 'Ganda', email, password: 'rahasia123' } })).status >= 400);
 check('daftar: email tidak valid ditolak', (await call('POST', '/api/auth/register', { body: { name: 'Salah', email: 'bukan-email', password: 'rahasia123' } })).status === 400);
 check('daftar: nama terlalu panjang ditolak', (await call('POST', '/api/auth/register', { body: { name: 'N'.repeat(101), email: `panjang-${run}@contoh.id`, password: 'rahasia123' } })).status === 400);
@@ -568,6 +569,22 @@ r = await call('POST', '/api/news', { cookie: kon.cookie, body: { title: `Tulisa
 const kn = r.data.data || {};
 check('kontributor: minta terbit → menunggu persetujuan', r.status === 201 && kn.status === 'review' && kn.isPublished === false && kn.author === kon.name && kn.isFeatured === false, r.data);
 check('kontributor: belum tampil di situs', (await call('GET', `/api/news/slug/${kn.slug}`)).status === 404);
+
+// ---------- pendaftar baru = Pembaca; admin yang menaikkan jadi kontributor ----------
+{
+  const uid = reg.data.user.id;
+  check('pembaca: tidak bisa menulis berita', (await call('POST', '/api/news', { cookie: user, body: { title: `Pembaca ${run}`, content: '<p>x</p>', category: catName } })).status === 403);
+  const listed = (await call('GET', `/api/admin/users?role=user&q=${encodeURIComponent(email)}`, { cookie: admin })).data;
+  check('pembaca: terlihat di Akun Redaksi (filter Pembaca)', Array.isArray(listed) && listed.some((u) => u.id === uid && u.role === 'user'), listed);
+  r = await call('PUT', `/api/admin/users/${uid}`, { cookie: admin, body: { role: 'kontributor' } });
+  check('admin: ubah pembaca jadi kontributor', r.status === 200 && r.data.role === 'kontributor', r.data);
+  r = await call('POST', '/api/news', { cookie: user, body: { title: `Dari Pembaca ${run}`, content: '<p>Isi.</p>', category: catName, status: 'published' } });
+  check('pembaca yang dinaikkan: tulisan menunggu persetujuan editor', r.status === 201 && (r.data.data || r.data).status === 'review', r.data);
+  const nid = (r.data.data || r.data).ID;
+  if (nid) await call('DELETE', `/api/news/${nid}`, { cookie: admin });
+  r = await call('PUT', `/api/admin/users/${uid}`, { cookie: admin, body: { role: 'user' } });
+  check('admin: kembalikan jadi pembaca', r.status === 200 && r.data.role === 'user', r.data);
+}
 check('kontributor: terlihat di dashboard sendiri', (await call('GET', '/api/news?status=review&limit=100', { cookie: kon.cookie })).data.some((a) => a.ID === kn.ID));
 check('editor: daftar menunggu persetujuan', (await call('GET', '/api/news?status=review&limit=100', { cookie: edt.cookie })).data.some((a) => a.ID === kn.ID));
 check('ringkasan: jumlah menunggu persetujuan', (await call('GET', '/api/admin/stats', { cookie: admin })).data.news.review >= 1);
