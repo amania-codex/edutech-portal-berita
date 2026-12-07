@@ -90,7 +90,7 @@ import '../../styles/admin.css';
         return tr;
       }));
     } catch {
-      el('reg-rows').textContent = 'Gagal memuat pendaftaran.';
+      el('reg-rows').textContent = 'Gagal memuat pendaftaran.'; window.showErrorModal('Gagal memuat pendaftaran.');
     }
   }
 

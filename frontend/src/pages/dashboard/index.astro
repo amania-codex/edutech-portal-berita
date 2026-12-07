@@ -340,5 +340,5 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
       (node.querySelector('.rn-edit-btn') as HTMLAnchorElement).href = `/dashboard/news/edit?id=${n.id}`;
       return node;
     }));
-  }).catch(() => { el('recent-news').textContent = 'Gagal memuat berita. Go Fiber backend mungkin belum aktif.'; });
+  }).catch(() => { el('recent-news').textContent = 'Gagal memuat berita. Go Fiber backend mungkin belum aktif.'; window.showErrorModal('Gagal memuat berita. Go Fiber backend mungkin belum aktif.'); });
 </script>

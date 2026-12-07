@@ -211,5 +211,5 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
 
   el('filter-sentiment').addEventListener('change', render);
   getJSON('/comments').then((data) => { comments = data || []; stats(); render(); })
-    .catch(() => { el('comments-list').textContent = 'Gagal memuat komentar. Pastikan Go Fiber backend aktif.'; });
+    .catch(() => { el('comments-list').textContent = 'Gagal memuat komentar. Pastikan Go Fiber backend aktif.'; window.showErrorModal('Gagal memuat komentar. Pastikan Go Fiber backend aktif.'); });
 </script>

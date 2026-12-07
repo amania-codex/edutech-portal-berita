@@ -215,11 +215,11 @@ import '../../styles/admin.css';
 
   async function loadEvents() {
     try { events = (await getJSON('/admin/events')).data || []; renderEvents(); }
-    catch { message('event-rows', 'Gagal memuat event. Pastikan backend aktif.', 6); }
+    catch { message('event-rows', 'Gagal memuat event. Pastikan backend aktif.', 6); window.showErrorModal('Gagal memuat event. Pastikan backend aktif.'); }
   }
   async function loadBanks() {
     try { banks = (await getJSON('/bank-accounts?all=1')).data || []; renderBanks(); }
-    catch { message('bank-rows', 'Gagal memuat rekening.', 4); }
+    catch { message('bank-rows', 'Gagal memuat rekening.', 4); window.showErrorModal('Gagal memuat rekening.'); }
   }
 
   function addRow(listId: string, tplId: string, values: Record<string, string> = {}) {

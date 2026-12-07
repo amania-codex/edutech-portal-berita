@@ -151,7 +151,7 @@ import '../../styles/admin.css';
       el('prev-page').disabled = page <= 1;
       el('next-page').disabled = page >= last;
     } catch {
-      el('activity-rows').textContent = 'Gagal memuat riwayat aktivitas.';
+      el('activity-rows').textContent = 'Gagal memuat riwayat aktivitas.'; window.showErrorModal('Gagal memuat riwayat aktivitas.');
     }
   }
 

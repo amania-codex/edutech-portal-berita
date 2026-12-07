@@ -60,7 +60,7 @@ async function go(p) {
   await sleep(150);
 }
 // Keadaan halaman saat sebuah langkah gagal: alamat dan pesan yang sedang terlihat
-const STATE = `(() => { const seen = [...document.querySelectorAll('[id*=error],[id*=msg],[id$=-message],.alert,.comment-msg,.toast,#reg-success,#login-success')]
+const STATE = `(() => { const seen = [...document.querySelectorAll('.em-overlay,[id*=error],[id*=msg],[id$=-message],.alert,.comment-msg,.toast,#reg-success,#login-success')]
   .filter((e) => e.offsetParent && e.textContent.trim()).map((e) => '#' + e.id + ': ' + e.textContent.trim().slice(0, 120));
   return location.pathname + location.search + ' | ' + (seen.join(' ; ') || document.title); })()`;
 let lastState = null;
@@ -82,6 +82,10 @@ async function upload(sel) {
 }
 const api = (p, init) => fetch(BASE + '/api' + p, init);
 const pageHas = async (p, needle) => { const r = await fetch(BASE + p); return { status: r.status, has: (await r.text()).includes(needle) }; };
+
+// Semua galat tampil di modal tengah layar (lib/error-modal.ts)
+const modalHas = (text, ms) => until(`(document.querySelector('.em-overlay')?.textContent || '').includes(${js(text)})`, ms);
+const closeModal = () => ev(`(() => { document.querySelector('.em-overlay .em-btn')?.click(); return true; })()`);
 
 async function eventually(path, needle, present = true, ms = 15000) {
   for (let t = 0; t < ms; t += 1000) {
@@ -122,7 +126,7 @@ async function logout() {
 let eventRow = '';
 try {
   // ================= ADMIN =================
-  check('login: password salah ditolak', await (async () => { await go('/login'); await fill('#email', ADMIN.email); await fill('#password', 'salah-sekali'); await submit('#login-form'); return until(`getComputedStyle(document.getElementById('login-error')).display !== 'none'`); })());
+  check('login: password salah ditolak', await (async () => { await go('/login'); await fill('#email', ADMIN.email); await fill('#password', 'salah-sekali'); await submit('#login-form'); const ok = await modalHas('password salah') && (await ev(`getComputedStyle(document.getElementById('login-error')).display === 'none'`)) === true; await closeModal(); return ok; })());
   check('login admin lewat form', await login(ADMIN.email, ADMIN.password) && (await path_()).startsWith('/dashboard'));
   check('dashboard: angka statistik termuat', await until(`Number(document.getElementById('total-news').textContent.replace(/\\D/g, '')) > 0`));
 
@@ -224,7 +228,8 @@ try {
   check('situs: deskripsi & kontak di footer', await eventually('/', `Deskripsi situs uji ${run}`) && (await pageHas('/', 'redaksi@contoh.id')).has && (await pageHas('/', 'https://instagram.com/uji')).has);
   await fill('#instagram_url', 'bukan tautan');
   await submit('#settings-form');
-  check('pengaturan: tautan salah ditolak', await until(`!document.getElementById('settings-error').hidden`) || (await ev(`document.getElementById('instagram_url').validity.valid`)) === false);
+  check('pengaturan: tautan salah ditolak', (await ev(`document.getElementById('instagram_url').validity.valid`)) === false || await modalHas('https'));
+  await closeModal();
 
   // --- halaman informasi
   await go('/dashboard/pages/');
@@ -322,7 +327,8 @@ try {
   await go('/');
   await fill('#emailInput', 'a@b');
   await submit('#newsletterForm');
-  check('newsletter: email tidak valid ditolak', await until(`document.getElementById('newsletterMessage').textContent.includes('tidak valid')`));
+  check('newsletter: email tidak valid ditolak (modal)', await until(`document.getElementById('newsletterMessage').textContent.includes('tidak valid')`) && await modalHas('tidak valid'));
+  await closeModal();
   const subscriber = `pembaca-${run}@contoh.id`;
   await fill('#emailInput', subscriber);
   await submit('#newsletterForm');
@@ -499,7 +505,8 @@ try {
   await go(`/dashboard/news/edit?id=${konNews.ID}`);
   check('edit: panel persetujuan tampil', await until(`!document.getElementById('review-panel').hidden`));
   await click('#review-reject');
-  check('edit: kembalikan tanpa catatan ditolak', await until(`document.body.textContent.includes('Tuliskan catatan perbaikan')`));
+  check('edit: kembalikan tanpa catatan ditolak (modal)', await modalHas('Tuliskan catatan perbaikan'));
+  await closeModal();
   await click('#review-approve');
   check('edit: setujui → terbit di situs', await until(`location.search.includes('status=review')`, 12000) && (await pageHas(`/berita/${konNews.slug}`, 'Isi kontributor.')).status === 200);
   check('hapus tulisan kontributor', (await ev(`fetch('/api/news/${konNews.ID}', { method: 'DELETE', credentials: 'include' }).then((r) => r.ok)`)) === true);

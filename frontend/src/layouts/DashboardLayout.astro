@@ -439,6 +439,11 @@ const { title = 'Dashboard', activeMenu = '', roles = ['admin'] } = Astro.props;
 </style>
 
 <script>
+  // Semua pesan galat tampil sebagai modal di tengah layar
+  import '../lib/error-modal';
+</script>
+
+<script>
   import { API_BASE as API_GO } from '../lib/config';
 
   // Client-side auth guard

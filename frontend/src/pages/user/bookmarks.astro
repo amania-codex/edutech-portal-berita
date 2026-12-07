@@ -387,6 +387,7 @@ import UserLayout from '../../layouts/UserLayout.astro';
 
 <script>
   import { clone, createdAt, el, formatDate, getJSON, sendJSON, setText, show, toast } from '../../lib/client';
+  import { showError } from '../../lib/error-modal';
   import { FALLBACK_IMAGE, assetUrl } from '../../lib/news';
 
   let items: any[] = [];
@@ -408,7 +409,7 @@ import UserLayout from '../../layouts/UserLayout.astro';
       node.querySelector('.btn-remove-bm')!.addEventListener('click', async () => {
         if (!confirm('Hapus berita ini dari koleksi disimpan?')) return;
         const res = await sendJSON('/user/bookmarks', 'POST', { news_id: b.news_id }).catch(() => null);
-        if (!res?.ok) return toast('bm-toast', 'Gagal menghapus berita dari koleksi.');
+        if (!res?.ok) return showError('Gagal menghapus berita dari koleksi.');
         items = items.filter((x) => x !== b);
         render();
         toast('bm-toast', 'Berita berhasil dihapus dari koleksi disimpan.');
@@ -419,5 +420,5 @@ import UserLayout from '../../layouts/UserLayout.astro';
 
   el('bm-search').addEventListener('input', render);
   getJSON('/user/bookmarks').then((data) => { items = data || []; render(); })
-    .catch(() => { list.textContent = 'Gagal memuat koleksi. Silakan coba lagi.'; });
+    .catch(() => { list.textContent = 'Gagal memuat koleksi. Silakan coba lagi.'; window.showErrorModal('Gagal memuat koleksi. Silakan coba lagi.'); });
 </script>

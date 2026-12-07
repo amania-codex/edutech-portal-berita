@@ -221,7 +221,7 @@ import DashboardLayout from '../../../layouts/DashboardLayout.astro';
       add(null, 0);
       el('cat-rows').replaceChildren(...rows);
     } catch {
-      message('Gagal memuat kategori. Pastikan Go Fiber backend aktif.');
+      message('Gagal memuat kategori. Pastikan Go Fiber backend aktif.'); window.showErrorModal('Gagal memuat kategori. Pastikan Go Fiber backend aktif.');
     }
   }
 

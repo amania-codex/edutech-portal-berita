@@ -97,6 +97,8 @@ const absImage = /^https?:///.test(image) ? image : origin + image;
     <script>
       // Hitung tayang & klik iklan (Kelola Poster → Laporan)
       import "../lib/ad-track";
+      // Semua pesan galat tampil sebagai modal di tengah layar
+      import "../lib/error-modal";
 
       // Halaman statis: "x jam lalu" dan tanggal hari ini dihitung saat dibuka
       const day = 86_400_000;

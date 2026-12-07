@@ -373,6 +373,7 @@ import UserLayout from '../../layouts/UserLayout.astro';
 
 <script>
   import { api, clone, el, getJSON, relativeTime, rowId, setText, show, toast } from '../../lib/client';
+  import { showError } from '../../lib/error-modal';
   import { FALLBACK_IMAGE, assetUrl } from '../../lib/news';
 
   let items: any[] = [];
@@ -393,7 +394,7 @@ import UserLayout from '../../layouts/UserLayout.astro';
       node.querySelector('.btn-delete-item')!.addEventListener('click', async () => {
         if (!confirm('Hapus artikel ini dari riwayat baca?')) return;
         const res = await api(`/user/history/${rowId(h)}`, { method: 'DELETE' }).catch(() => null);
-        if (!res?.ok) return toast('history-toast', 'Gagal menghapus riwayat.');
+        if (!res?.ok) return showError('Gagal menghapus riwayat.');
         items = items.filter((x) => x !== h);
         render();
         toast('history-toast', 'Artikel berhasil dihapus dari riwayat baca.');
@@ -405,12 +406,12 @@ import UserLayout from '../../layouts/UserLayout.astro';
   el('clear-all-btn').addEventListener('click', async () => {
     if (!confirm('Apakah Anda yakin ingin menghapus seluruh riwayat bacaan Anda? Tindakan ini tidak dapat dibatalkan.')) return;
     const res = await api('/user/history', { method: 'DELETE' }).catch(() => null);
-    if (!res?.ok) return toast('history-toast', 'Gagal membersihkan riwayat.');
+    if (!res?.ok) return showError('Gagal membersihkan riwayat.');
     items = [];
     render();
     toast('history-toast', 'Seluruh riwayat baca berhasil dibersihkan.');
   });
 
   getJSON('/user/history').then((data) => { items = data || []; render(); })
-    .catch(() => { list.textContent = 'Gagal memuat riwayat. Silakan coba lagi.'; });
+    .catch(() => { list.textContent = 'Gagal memuat riwayat. Silakan coba lagi.'; window.showErrorModal('Gagal memuat riwayat. Silakan coba lagi.'); });
 </script>

@@ -278,7 +278,7 @@ import UserLayout from "../../layouts/UserLayout.astro";
     el('btn-close-mat').addEventListener('click', () => { el('material-modal').style.display = 'none'; });
 
     getJSON('/user/tickets').then((res) => { items = res.data || []; render(); })
-      .catch(() => { list.textContent = 'Gagal memuat tiket. Silakan coba lagi.'; });
+      .catch(() => { list.textContent = 'Gagal memuat tiket. Silakan coba lagi.'; window.showErrorModal('Gagal memuat tiket. Silakan coba lagi.'); });
 </script>
 </UserLayout>
 

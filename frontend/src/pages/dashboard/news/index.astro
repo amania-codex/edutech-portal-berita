@@ -215,6 +215,7 @@ const categories = await getCategories(true);
   }
 
   function showToast(msg: string, isError = false) {
+    if (isError) return window.showErrorModal(msg);
     const toast = el('toast');
     toast.textContent = msg;
     toast.style.display = 'block';
@@ -280,7 +281,7 @@ const categories = await getCategories(true);
     } catch {
       if (id !== requestId) return;
       el('news-total').textContent = '';
-      message('Gagal memuat berita. Pastikan Go Fiber backend aktif.');
+      message('Gagal memuat berita. Pastikan Go Fiber backend aktif.'); window.showErrorModal('Gagal memuat berita. Pastikan Go Fiber backend aktif.');
     }
   }
 

@@ -484,6 +484,7 @@ const displayEvents = eventsList
       if (newsletterMsg) {
         newsletterMsg.textContent = message;
         newsletterMsg.style.color = ok ? "#0da4a2" : "#ef4444";
+        if (!ok) window.showErrorModal(message);
       }
       if (ok) {
         emailInput.value = "";

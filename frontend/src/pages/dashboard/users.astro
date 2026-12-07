@@ -148,7 +148,7 @@ import '../../styles/admin.css';
         return tr;
       }));
     } catch {
-      el('user-rows').textContent = 'Gagal memuat daftar akun.';
+      el('user-rows').textContent = 'Gagal memuat daftar akun.'; window.showErrorModal('Gagal memuat daftar akun.');
     }
   }
 

@@ -945,7 +945,7 @@ import DashboardLayout from '../../../layouts/DashboardLayout.astro';
         return node;
       }));
     } catch {
-      el('banner-rows').textContent = 'Gagal memuat poster. Pastikan Go Fiber backend aktif.';
+      el('banner-rows').textContent = 'Gagal memuat poster. Pastikan Go Fiber backend aktif.'; window.showErrorModal('Gagal memuat poster. Pastikan Go Fiber backend aktif.');
     }
   }
 

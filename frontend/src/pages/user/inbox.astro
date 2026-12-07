@@ -416,6 +416,7 @@ import UserLayout from '../../layouts/UserLayout.astro';
 
 <script>
   import { api, clone, createdAt, el, getJSON, relativeTime, rowId, setText, show, toast } from '../../lib/client';
+  import { showError } from '../../lib/error-modal';
 
   const list = el('notif-list') as HTMLElement;
   const tags: Record<string, string> = { system: 'Sistem', reply: 'Balasan Komentar', like: 'Suka Komentar' };
@@ -457,7 +458,7 @@ import UserLayout from '../../layouts/UserLayout.astro';
       if (n.is_read) node.querySelector('.unread-dot')!.remove();
       node.querySelector('.btn-delete-notif')!.addEventListener('click', async () => {
         const res = await api(`/user/notifications/${rowId(n)}`, { method: 'DELETE' }).catch(() => null);
-        if (!res?.ok) return toast('notif-toast', 'Gagal menghapus pemberitahuan.');
+        if (!res?.ok) return showError('Gagal menghapus pemberitahuan.');
         items = items.filter((x) => x !== n);
         render();
         toast('notif-toast', 'Pemberitahuan berhasil dihapus.');
@@ -470,7 +471,7 @@ import UserLayout from '../../layouts/UserLayout.astro';
 
   el('mark-all-read').addEventListener('click', async () => {
     const res = await api('/user/notifications/read-all', { method: 'POST' }).catch(() => null);
-    if (!res?.ok) return toast('notif-toast', 'Gagal menandai pemberitahuan.');
+    if (!res?.ok) return showError('Gagal menandai pemberitahuan.');
     items.forEach((n) => { n.is_read = true; });
     render();
     toast('notif-toast', 'Semua pemberitahuan telah ditandai dibaca.');
@@ -479,12 +480,12 @@ import UserLayout from '../../layouts/UserLayout.astro';
   el('clear-all-notifs').addEventListener('click', async () => {
     if (!confirm('Apakah Anda yakin ingin membersihkan semua pemberitahuan?')) return;
     const res = await api('/user/notifications', { method: 'DELETE' }).catch(() => null);
-    if (!res?.ok) return toast('notif-toast', 'Gagal membersihkan pemberitahuan.');
+    if (!res?.ok) return showError('Gagal membersihkan pemberitahuan.');
     items = [];
     render();
     toast('notif-toast', 'Semua pemberitahuan berhasil dibersihkan.');
   });
 
   getJSON('/user/notifications').then((data) => { items = data || []; render(); })
-    .catch(() => { list.textContent = 'Gagal memuat pemberitahuan. Silakan coba lagi.'; });
+    .catch(() => { list.textContent = 'Gagal memuat pemberitahuan. Silakan coba lagi.'; window.showErrorModal('Gagal memuat pemberitahuan. Silakan coba lagi.'); });
 </script>

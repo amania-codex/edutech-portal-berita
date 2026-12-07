@@ -88,7 +88,7 @@ import '../../styles/admin.css';
         return tr;
       }));
     } catch {
-      el('page-rows').textContent = 'Gagal memuat halaman.';
+      el('page-rows').textContent = 'Gagal memuat halaman.'; window.showErrorModal('Gagal memuat halaman.');
     }
   }
 

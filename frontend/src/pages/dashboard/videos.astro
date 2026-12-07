@@ -135,7 +135,7 @@ import '../../styles/admin.css';
         return tr;
       }));
     } catch {
-      el('video-rows').textContent = 'Gagal memuat video.';
+      el('video-rows').textContent = 'Gagal memuat video.'; window.showErrorModal('Gagal memuat video.');
     }
   }
 
