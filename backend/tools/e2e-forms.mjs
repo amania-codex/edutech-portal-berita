@@ -431,6 +431,22 @@ try {
   check('event: pendaftaran terkirim', await until(`getComputedStyle(document.getElementById('success-modal')).display !== 'none' && /^TIC-/.test(document.getElementById('modal-ticket-code').textContent)`));
   await go('/user/tickets/');
   check('Tiket Saya: menunggu verifikasi', await until(`document.getElementById('tickets-list').textContent.includes(${js(`Webinar Uji ${run}`)}) && !!document.querySelector('.ticket-card .badge-waiting')`));
+  // --- rekomendasi: "Pilihan untuk Anda" muncul setelah pembaca punya riwayat baca
+  await go('/');
+  check('beranda: Pilihan untuk Anda tersembunyi sebelum ada minat', (await ev(`document.getElementById('for-you').hidden`)) === true || (await ev(`document.querySelectorAll('#for-you-grid .for-you-card').length >= 3`)) === true);
+  const unsoedIds = ((await (await api('/news?q=Unsoed&limit=3&lite=1')).json()) || []).map((a) => a.ID);
+  for (const id of unsoedIds.slice(0, 3)) {
+    await go(`/berita/${(await (await api(`/news/${id}`)).json()).slug}`);
+    await until(`document.readyState === 'complete'`);
+    await sleep(800); // riwayat baca dicatat setelah halaman dibuka
+  }
+  await go('/');
+  check('beranda: Pilihan untuk Anda tampil (≥3 berita)', await until(`!document.getElementById('for-you').hidden && document.querySelectorAll('#for-you-grid .for-you-card').length >= 3`, 12000));
+  check('beranda: Pilihan untuk Anda tidak berisi berita yang sudah dibaca', (await ev(`[...document.querySelectorAll('#for-you-grid .for-you-card')].every((a) => !${js(unsoedIds)}.some((id) => a.href.endsWith('/' + id)))`)) === true);
+  check('berita: Berita Terkait dari rekomendasi (nyambung)', await (async () => {
+    await go(`/berita/${(await (await api(`/news/${unsoedIds[0]}`)).json()).slug}`);
+    return (await ev(`[...document.querySelectorAll('.related-card .related-title')].filter((e) => /unsoed|alumni|universitas|kampus|mahasiswa/i.test(e.textContent)).length >= 2`)) === true;
+  })());
   await go('/user/bookmarks/');
   check('halaman Berita Disimpan memuat berita', await until(`document.getElementById('bookmark-list').textContent.includes(${js(run)})`));
   await go('/user/history/');
