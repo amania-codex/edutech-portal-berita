@@ -8,6 +8,7 @@ import Poster from "../../components/Poster.astro";
 import { FALLBACK_IMAGE, apiFind, getNews, getTrending, normalizeNews, renderContent, type News } from "../../lib/news";
 import { insertContentAds, insertReadAlso, prepareArticle } from "../../lib/article";
 import { bannersAt, contentAdHtml } from "../../lib/site";
+import { SITE_NAME, jsonLd, siteOrigin } from "../../lib/seo";
 
 const slug = Astro.params.slug as string;
 // track=0: tayangan dihitung dari browser, bukan saat halaman dibuat
@@ -55,6 +56,36 @@ const dateText = published
 const timeText = published
   ? published.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Jakarta" }).replace(".", ":")
   : "";
+// Data terstruktur untuk Google (NewsArticle + jejak navigasi)
+const origin = siteOrigin(Astro.url);
+const pageUrl = `${origin}/berita/${article.slug}`;
+const modified = raw.UpdatedAt || raw.updatedAt || article.createdAt;
+const structured = [
+  {
+    "@context": "https://schema.org",
+    "@type": "NewsArticle",
+    mainEntityOfPage: { "@type": "WebPage", "@id": pageUrl },
+    headline: article.title.slice(0, 110),
+    description: prepared.subtitle || article.excerpt || undefined,
+    image: article.imageUrl ? [article.imageUrl] : undefined,
+    datePublished: article.createdAt || undefined,
+    dateModified: modified || undefined,
+    author: [{ "@type": "Person", name: article.author || "Redaksi" }],
+    publisher: { "@type": "Organization", name: SITE_NAME, logo: { "@type": "ImageObject", url: `${origin}/favicon.svg` } },
+    articleSection: article.category || undefined,
+    keywords: article.tags.length ? article.tags.join(", ") : undefined,
+    inLanguage: "id-ID",
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Beranda", item: `${origin}/` },
+      ...(article.category ? [{ "@type": "ListItem", position: 2, name: article.category, item: `${origin}/kategori/${article.categorySlug}` }] : []),
+      { "@type": "ListItem", position: article.category ? 3 : 2, name: article.title, item: pageUrl },
+    ],
+  },
+];
 const shortDate = (d: string) =>
   d ? new Date(d).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" }) : "";
 ---
@@ -63,7 +94,14 @@ const shortDate = (d: string) =>
   title={`${article.title} — EduTech News Portal`}
   description={prepared.subtitle || article.excerpt || article.title}
   image={article.imageUrl}
+  type="article"
 >
+  <Fragment slot="head">
+    <script type="application/ld+json" set:html={jsonLd(structured)} />
+    {article.createdAt && <meta property="article:published_time" content={article.createdAt} />}
+    {modified && <meta property="article:modified_time" content={modified} />}
+    {article.category && <meta property="article:section" content={article.category} />}
+  </Fragment>
   <Navbar />
 
   <!-- Breadcrumb -->

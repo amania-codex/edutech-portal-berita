@@ -24,9 +24,10 @@ func GetAdminStats(c *fiber.Ctx) error {
 		Draft     int64 `json:"draft"`
 		Views     int64 `json:"views"`
 		Review    int64 `json:"review"`
+		Scheduled int64 `json:"scheduled"`
 	}
 	if err := articles.
-		Select("COUNT(*) AS total, COALESCE(SUM(is_published), 0) AS published, COALESCE(SUM(NOT is_published AND status <> 'review'), 0) AS draft, COALESCE(SUM(view_count), 0) AS views, COALESCE(SUM(status = 'review'), 0) AS review").
+		Select("COUNT(*) AS total, COALESCE(SUM(is_published), 0) AS published, COALESCE(SUM(NOT is_published AND status NOT IN ('review', 'scheduled')), 0) AS draft, COALESCE(SUM(view_count), 0) AS views, COALESCE(SUM(status = 'review'), 0) AS review, COALESCE(SUM(status = 'scheduled'), 0) AS scheduled").
 		Scan(&news).Error; err != nil {
 		return c.Status(500).JSON(fiber.Map{"message": "Gagal mengambil statistik."})
 	}

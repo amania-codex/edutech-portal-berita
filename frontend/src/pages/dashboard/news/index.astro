@@ -30,6 +30,7 @@ const categories = await getCategories(true);
         <option value="">Semua Status</option>
         <option value="published">Terbit</option>
         <option value="review">Menunggu persetujuan</option>
+        <option value="scheduled">Terjadwal</option>
         <option value="draft">Draft</option>
       </select>
       <select id="category-filter" class="filter-select">
@@ -155,6 +156,7 @@ const categories = await getCategories(true);
   .status-published { background: rgba(34,197,94,0.12); color: #22c55e; }
   .status-draft { background: rgba(249,115,22,0.12); color: #f97316; }
   .status-review { background: rgba(37,99,235,0.12); color: #2563eb; }
+  .status-scheduled { background: rgba(124,58,237,0.12); color: #7c3aed; }
   .td-note { font-size: 11.5px; color: #dc2626; margin: 2px 0 0; }
   .td-views, .td-date { color: var(--color-text-muted); font-size: 12px; white-space: nowrap; }
 
@@ -224,6 +226,7 @@ const categories = await getCategories(true);
     const n = normalizeNews(raw);
     const published = raw.status === 'published';
     const review = raw.status === 'review';
+    const scheduled = raw.status === 'scheduled';
     const node = template.content.cloneNode(true) as DocumentFragment;
     const q = (sel: string) => node.querySelector(sel) as any;
     q('.td-thumb').src = n.imageUrl;
@@ -231,8 +234,9 @@ const categories = await getCategories(true);
     const editedBy = raw.updatedByName && raw.updatedByName !== (raw.createdByName || n.author) ? ` · terakhir diubah ${raw.updatedByName}` : '';
     q('.td-author').textContent = `Penulis: ${n.author}${raw.createdByName && raw.createdByName !== n.author ? ` (akun ${raw.createdByName})` : ''}${editedBy}`;
     q('.td-badge').textContent = n.category || '-';
-    q('.td-status').textContent = published ? 'Terbit' : review ? 'Menunggu persetujuan' : 'Draft';
-    q('.td-status').classList.add(published ? 'status-published' : review ? 'status-review' : 'status-draft');
+    const when = scheduled && raw.publishAt ? new Date(raw.publishAt).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+    q('.td-status').textContent = published ? 'Terbit' : review ? 'Menunggu persetujuan' : scheduled ? `Terjadwal · ${when}` : 'Draft';
+    q('.td-status').classList.add(published ? 'status-published' : review ? 'status-review' : scheduled ? 'status-scheduled' : 'status-draft');
     if (raw.reviewNote && !published && !review) {
       const note = document.createElement('p');
       note.className = 'td-note';

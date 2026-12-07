@@ -42,6 +42,7 @@ async function call(method, path, { body, cookie, form, headers = {} } = {}) {
   try { data = JSON.parse(text); } catch { data = text; }
   return { status: res.status, data, headers: res.headers };
 }
+let r; // hasil panggilan terakhir (dipakai berulang)
 const cookieOf = (r) => (r.headers.get('set-cookie') || '').split(';')[0];
 
 // ---------- masuk & hak akses ----------
@@ -106,6 +107,41 @@ check('unggah gambar palsu ditolak', (await upload(admin, 'x.png', Buffer.from('
   }
 }
 
+
+// ---------- jadwal terbit (dibuat di awal, diperiksa di akhir agar penjadwal sempat berjalan) ----------
+const wibInput = (secondsFromNow) => new Date(Date.now() + secondsFromNow * 1000).toLocaleString('sv-SE', { timeZone: 'Asia/Jakarta' }).replace(' ', 'T').slice(0, 16);
+check('jadwal: waktu lampau ditolak', (await call('POST', '/api/news', { cookie: admin, body: { title: `Jadwal Lampau ${run}`, content: '<p>x</p>', status: 'scheduled', publishAt: wibInput(-3600) } })).status === 400);
+check('jadwal: tanpa waktu ditolak', (await call('POST', '/api/news', { cookie: admin, body: { title: `Jadwal Kosong ${run}`, content: '<p>x</p>', status: 'scheduled' } })).status === 400);
+// menit berikutnya + 1 (format menit); penjadwal memeriksa tiap 30 detik
+const sched = await call('POST', '/api/news', { cookie: admin, body: { title: `Berita Terjadwal ${run}`, content: '<p>Isi terjadwal.</p>', category: 'Pendidikan', status: 'scheduled', publishAt: wibInput(150) } });
+const sn = sched.data.data || {};
+check('jadwal: berita terjadwal dibuat', sched.status === 201 && sn.status === 'scheduled' && sn.isPublished === false && !!sn.publishAt, sched.data);
+check('jadwal: belum tampil sebelum waktunya', (await call('GET', `/api/news/slug/${sn.slug}`)).status === 404);
+check('jadwal: tampil di daftar dashboard (Terjadwal)', (await call('GET', '/api/news?status=scheduled&limit=100', { cookie: admin })).data.some((a) => a.ID === sn.ID));
+check('ringkasan: jumlah terjadwal', (await call('GET', '/api/admin/stats', { cookie: admin })).data.news.scheduled >= 1);
+
+// ---------- sitemap ----------
+r = await call('GET', '/api/news/sitemap?limit=2');
+check('sitemap: daftar berita ringkas + jumlah', r.status === 200 && r.data.length === 2 && !!r.data[0].slug && !!r.data[0].title && !r.data[0].content && Number(r.headers.get('x-total-count')) >= 2, r.data);
+check('sitemap: berita terjadwal tidak ikut', !(await call('GET', '/api/news/sitemap?limit=5000')).data.some((a) => a.slug === sn.slug));
+
+// ---------- riwayat versi ----------
+const rv = (await call('POST', '/api/news', { cookie: admin, body: { title: `Versi Uji ${run}`, content: '<p>Kalimat pertama yang asli.</p>', category: 'Pendidikan', status: 'draft' } })).data.data || {};
+let revs = (await call('GET', `/api/news/${rv.ID}/revisions`, { cookie: admin })).data;
+check('versi: versi pertama tersimpan saat dibuat', Array.isArray(revs) && revs.length === 1 && revs[0].note === 'Versi pertama', revs);
+await call('PUT', `/api/news/${rv.ID}`, { cookie: admin, body: { content: '<p>Kalimat kedua hasil suntingan.</p>' } });
+await call('PUT', `/api/news/${rv.ID}`, { cookie: admin, body: { status: 'draft' } });
+revs = (await call('GET', `/api/news/${rv.ID}/revisions`, { cookie: admin })).data;
+check('versi: suntingan isi menambah versi (status saja tidak)', revs.length === 2 && /isi/.test(revs[0].note) && !('content' in revs[0]), revs);
+const firstRev = (await call('GET', `/api/news/${rv.ID}/revisions/${revs[1].id}`, { cookie: admin })).data;
+check('versi: isi versi lama bisa dibuka', firstRev.content === '<p>Kalimat pertama yang asli.</p>', firstRev);
+check('versi: versi berita lain tidak bisa dibuka lewat ID ini', (await call('GET', `/api/news/${rv.ID}/revisions/999999999`, { cookie: admin })).status === 404);
+r = await call('POST', `/api/news/${rv.ID}/revisions/${revs[1].id}/restore`, { cookie: admin });
+check('versi: kembalikan versi lama', r.status === 200 && r.data.data.content === '<p>Kalimat pertama yang asli.</p>', r.data);
+revs = (await call('GET', `/api/news/${rv.ID}/revisions`, { cookie: admin })).data;
+check('versi: pengembalian tersimpan sebagai versi baru', revs.length === 3 && /Dikembalikan ke versi/.test(revs[0].note), revs.map((x) => x.note));
+check('riwayat: pengembalian versi tercatat', (await call('GET', `/api/admin/activity?type=berita&target_id=${rv.ID}`, { cookie: admin })).data.some((l) => l.action === 'pulihkan'));
+check('versi: tanpa login ditolak', (await call('GET', `/api/news/${rv.ID}/revisions`)).status === 401);
 // ---------- berita ----------
 const title = `Berita Uji ${run}`;
 const make = (extra) => call('POST', '/api/news', { cookie: admin, body: { title, content: `<p>Isi&nbsp;uji &amp; coba ${'kata '.repeat(450)}</p>`, category: catName, tags: `uji${run}, Kedua Kata`, imageUrl: up.data.url, status: 'published', ...extra } });
@@ -137,7 +173,7 @@ check('draft terlihat admin', (await call('GET', `/api/news/${draftArt.ID}`, { c
 check('judul kosong ditolak', (await make({ title: ' ' })).status === 400);
 
 const q = (s) => call('GET', `/api/news?${s}`);
-let r = await q('limit=100');
+r = await q('limit=100');
 check('daftar berita publik tanpa draft', r.status === 200 && r.data.some((a) => a.ID === art.ID) && !r.data.some((a) => a.ID === draftArt.ID));
 check('header X-Total-Count', Number(r.headers.get('x-total-count')) >= 2, r.headers.get('x-total-count'));
 check('daftar memuat slug kategori', r.data.find((a) => a.ID === art.ID)?.categories?.includes(`uji-coba-${run}`));
@@ -250,6 +286,36 @@ check('nonaktifkan poster', (await call('PUT', `/api/admin/banners/${bn.data.id}
 const off = await call('POST', '/api/admin/banners', { cookie: admin, body: { title: 'Poster Nonaktif', image_url: up.data.url, is_active: false } });
 check('poster dibuat nonaktif tetap nonaktif', off.data.is_active === false && !(await call('GET', '/api/banners')).data.some((b) => b.id === off.data.id), off.data);
 check('hapus poster', (await call('DELETE', `/api/admin/banners/${bn.data.id}`, { cookie: admin })).status === 200);
+
+// jadwal tayang
+const future = await call('POST', '/api/admin/banners', { cookie: admin, body: { title: 'Poster Nanti', image_url: up.data.url, start_at: wibInput(3600) } });
+const past = await call('POST', '/api/admin/banners', { cookie: admin, body: { title: 'Poster Lewat', image_url: up.data.url, end_at: wibInput(-60) } });
+const nowAd = await call('POST', '/api/admin/banners', { cookie: admin, body: { title: 'Poster Sekarang', image_url: up.data.url, target_url: 'https://contoh.id', start_at: wibInput(-3600), end_at: wibInput(3600) } });
+check('poster: jadwal tayang tersimpan', future.status === 201 && !!future.data.start_at && !!past.data.end_at, [future.data, past.data]);
+check('poster: selesai sebelum mulai ditolak', (await call('POST', '/api/admin/banners', { cookie: admin, body: { title: 'X', image_url: up.data.url, start_at: wibInput(7200), end_at: wibInput(3600) } })).status === 400);
+r = await call('GET', '/api/banners');
+check('poster: belum mulai & sudah berakhir tidak tampil, yang dalam jadwal tampil', !r.data.some((b) => b.id === future.data.id || b.id === past.data.id) && r.data.some((b) => b.id === nowAd.data.id), r.data.map((b) => b.title));
+r = await call('PUT', `/api/admin/banners/${future.data.id}`, { cookie: admin, body: { title: 'Poster Nanti', image_url: up.data.url, start_at: '' } });
+check('poster: hapus jadwal mulai → langsung tampil', r.status === 200 && !r.data.start_at && (await call('GET', '/api/banners')).data.some((b) => b.id === future.data.id), r.data);
+// statistik tayang & klik
+check('statistik: catat tayang', (await call('POST', '/api/banners/track', { body: { views: [nowAd.data.id, nowAd.data.id, future.data.id] } })).status === 204);
+check('statistik: catat klik', (await call('POST', '/api/banners/track', { body: { click: nowAd.data.id } })).status === 204);
+await call('POST', '/api/banners/track', { body: { views: [nowAd.data.id] } });
+check('statistik: daftar kosong / terlalu banyak ditolak', (await call('POST', '/api/banners/track', { body: { views: [] } })).status === 400 && (await call('POST', '/api/banners/track', { body: { views: Array.from({ length: 21 }, (_, i) => i + 1) } })).status === 400);
+await call('PUT', `/api/admin/banners/${past.data.id}/toggle`, { cookie: admin });
+await call('POST', '/api/banners/track', { body: { views: [past.data.id] } });
+r = await call('GET', '/api/admin/banners/stats', { cookie: admin });
+{
+  const s1 = r.data.banners?.find((x) => x.bannerId === nowAd.data.id);
+  check('statistik: total per poster (tayang 2, klik 1)', r.status === 200 && s1?.views === 2 && s1?.clicks === 1 && s1?.title === 'Poster Sekarang', r.data);
+  check('statistik: poster nonaktif tidak dihitung', !r.data.banners.some((x) => x.bannerId === past.data.id));
+}
+r = await call('GET', `/api/admin/banners/stats?banner_id=${nowAd.data.id}`, { cookie: admin });
+check('statistik: rincian harian', r.status === 200 && r.data.days.length === 1 && r.data.days[0].views === 2 && r.data.days[0].clicks === 1, r.data);
+check('statistik: hanya admin', (await call('GET', '/api/admin/banners/stats', { cookie: user })).status === 403);
+for (const b of [future, past, nowAd]) await call('DELETE', `/api/admin/banners/${b.data.id}`, { cookie: admin });
+r = await call('GET', '/api/admin/banners/stats', { cookie: admin });
+check('statistik: poster terhapus tetap ada di laporan', r.data.banners.some((x) => x.bannerId === nowAd.data.id && x.deleted === true));
 
 // ---------- event & tiket ----------
 const evt = await call('POST', '/api/admin/events', { cookie: admin, body: { title: `Event Uji ${run}`, slug: `event-uji-${run}`, description: 'Deskripsi', venue: 'Zoom', start_time: new Date(Date.now() + 864e5).toISOString(), end_time: new Date(Date.now() + 9e7).toISOString(), quota: 1, price: 0, status: 'published', speakers: [{ name: 'Pemateri', role: 'Dosen' }] } });
@@ -517,6 +583,32 @@ const konDraft = (await call('POST', '/api/news', { cookie: kon.cookie, body: { 
 check('kontributor: simpan draf', konDraft.status === 'draft');
 check('kontributor: hapus draf sendiri', (await call('DELETE', `/api/news/${konDraft.ID}`, { cookie: kon.cookie })).status === 200);
 check('editor: hapus tulisan kontributor', (await call('DELETE', `/api/news/${kn.ID}`, { cookie: edt.cookie })).status === 200);
+check('versi: penulis tidak bisa melihat versi berita orang lain', (await call('GET', `/api/news/${rv.ID}/revisions`, { cookie: penA.cookie })).status === 403);
+check('versi: penulis tidak bisa mengembalikan versi berita orang lain', (await call('POST', `/api/news/${rv.ID}/revisions/${revs[2].id}/restore`, { cookie: penA.cookie })).status === 403);
+await call('DELETE', `/api/news/${rv.ID}`, { cookie: admin });
+
+// kontributor tidak bisa menjadwalkan sendiri; editor bisa menyetujui dengan jadwal
+r = await call('POST', '/api/news', { cookie: kon.cookie, body: { title: `Kontributor Jadwal ${run}`, content: '<p>x</p>', status: 'scheduled', publishAt: wibInput(3600) } });
+check('kontributor: jadwal → tetap menunggu persetujuan', r.status === 201 && r.data.data.status === 'review' && !r.data.data.publishAt, r.data);
+const kj = r.data.data || {};
+r = await call('POST', `/api/news/${kj.ID}/review`, { cookie: edt.cookie, body: { keputusan: 'setujui', terbit_pada: wibInput(3600) } });
+check('editor: setujui dengan jadwal terbit', r.status === 200 && r.data.data.status === 'scheduled' && r.data.data.isPublished === false && !!r.data.data.publishAt, r.data);
+r = await call('PUT', `/api/news/${kj.ID}`, { cookie: edt.cookie, body: { status: 'draft' } });
+check('jadwal dibatalkan (jadi draf) → waktu jadwal dihapus', r.status === 200 && r.data.data.status === 'draft' && !r.data.data.publishAt, r.data);
+await call('DELETE', `/api/news/${kj.ID}`, { cookie: edt.cookie });
+
+// ---------- berita terjadwal terbit otomatis ----------
+{
+  let live = false;
+  for (let t = 0; t < 200 && !live; t += 5) {
+    live = (await call('GET', `/api/news/slug/${sn.slug}`)).status === 200;
+    if (!live) await new Promise((res) => setTimeout(res, 5000));
+  }
+  check('jadwal: berita terbit otomatis pada waktunya', live);
+  const logs2 = (await call('GET', `/api/admin/activity?type=berita&target_id=${sn.ID}`, { cookie: admin })).data;
+  check('jadwal: terbit otomatis tercatat di riwayat', logs2.some((l) => l.action === 'terbitkan' && l.userName === 'Sistem (jadwal)'), logs2);
+  await call('DELETE', `/api/news/${sn.ID}`, { cookie: admin });
+}
 
 // ---------- CORS ----------
 r = await call('OPTIONS', '/api/news', { headers: { Origin: 'http://localhost:4321', 'Access-Control-Request-Method': 'PUT' } });

@@ -1,6 +1,10 @@
 package models
 
-import "gorm.io/gorm"
+import (
+	"time"
+
+	"gorm.io/gorm"
+)
 
 // Article model — MVC Model layer
 type Article struct {
@@ -21,11 +25,13 @@ type Article struct {
 	UpdatedByName string `json:"updatedByName" gorm:"type:varchar(100)"`
 	// Catatan editor saat tulisan kontributor ditolak (dikosongkan saat dikirim ulang/disetujui)
 	ReviewNote string `json:"reviewNote" gorm:"type:text"`
-	Tags         string `json:"tags" gorm:"type:varchar(500)"`
-	ViewCount    int    `json:"viewCount" gorm:"default:0"`
-	ReadTime     int    `json:"readTime" gorm:"default:5"`
-	IsFeatured   bool   `json:"isFeatured" gorm:"default:false;index"`
-	IsTrending   bool   `json:"isTrending" gorm:"default:false;index"`
+	// Waktu terbit otomatis untuk berita berstatus "scheduled"
+	PublishAt  *time.Time `json:"publishAt" gorm:"index"`
+	Tags       string     `json:"tags" gorm:"type:varchar(500)"`
+	ViewCount  int        `json:"viewCount" gorm:"default:0"`
+	ReadTime   int        `json:"readTime" gorm:"default:5"`
+	IsFeatured bool       `json:"isFeatured" gorm:"default:false;index"`
+	IsTrending bool       `json:"isTrending" gorm:"default:false;index"`
 	// Tanpa default:true — GORM mengabaikan nilai false pada kolom ber-default,
 	// sehingga draft baru akan tersimpan sebagai terbit.
 	IsPublished bool   `json:"isPublished" gorm:"not null;index"`

@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/golang-jwt/jwt/v5"
@@ -381,16 +382,38 @@ func generateExcerpt(content string, customExcerpt string) string {
 // newsStatus — "published" (terbit), "review" (menunggu persetujuan editor) atau "draft"
 func newsStatus(s string) string {
 	switch s {
-	case "published", "review":
+	case "published", "review", "scheduled":
 		return s
 	}
 	return "draft"
 }
 
+// parsePublishAt — waktu terbit terjadwal (WIB); harus minimal 1 menit dari sekarang
+func parsePublishAt(s string) (*time.Time, string) {
+	t, ok := parseOptionalTime(s)
+	if !ok || t == nil {
+		return nil, "Isi tanggal & jam terbit untuk berita terjadwal."
+	}
+	if t.Before(time.Now().Add(time.Minute)) {
+		return nil, "Jadwal terbit harus di masa depan."
+	}
+	if t.After(time.Now().AddDate(1, 0, 0)) {
+		return nil, "Jadwal terbit paling lama 1 tahun ke depan."
+	}
+	return t, ""
+}
+
+func wibText(t *time.Time) string {
+	if t == nil {
+		return ""
+	}
+	return t.In(wib).Format("02/01/2006 15:04") + " WIB"
+}
+
 // statusFor — kontributor tidak bisa menerbitkan sendiri: permintaan terbit menjadi "review".
 func statusFor(claims *Claims, requested string) string {
 	status := newsStatus(requested)
-	if claims.Role == models.RoleKontributor && status == "published" {
+	if claims.Role == models.RoleKontributor && (status == "published" || status == "scheduled") {
 		return "review"
 	}
 	return status
@@ -399,7 +422,7 @@ func statusFor(claims *Claims, requested string) string {
 var newsFieldLabels = map[string]string{
 	"title": "judul", "slug": "alamat (slug)", "excerpt": "ringkasan", "content": "isi", "image_url": "foto utama",
 	"category": "kategori", "tags": "tag", "author": "nama penulis", "status": "status",
-	"is_featured": "berita unggulan", "is_trending": "trending",
+	"is_featured": "berita unggulan", "is_trending": "trending", "publish_at": "jadwal terbit",
 }
 
 // CreateNews — POST /api/news (staf redaksi)
@@ -417,6 +440,7 @@ func CreateNews(c *fiber.Ctx) error {
 		IsFeatured  bool   `json:"isFeatured"`
 		IsTrending  bool   `json:"isTrending"`
 		IsPublished bool   `json:"isPublished"`
+		PublishAt   string `json:"publishAt"`
 	}
 	var input Input
 	if err := c.BodyParser(&input); err != nil {
@@ -457,7 +481,15 @@ func CreateNews(c *fiber.Ctx) error {
 	}
 
 	status := statusFor(claims, input.Status)
+	var publishAt *time.Time
+	if status == "scheduled" {
+		var msg string
+		if publishAt, msg = parsePublishAt(input.PublishAt); msg != "" {
+			return c.Status(400).JSON(fiber.Map{"success": false, "error": msg})
+		}
+	}
 	article := models.Article{
+		PublishAt:     publishAt,
 		Title:         input.Title,
 		Slug:          slug,
 		Excerpt:       generateExcerpt(input.Content, input.Excerpt),
@@ -482,12 +514,15 @@ func CreateNews(c *fiber.Ctx) error {
 		return c.Status(500).JSON(fiber.Map{"success": false, "error": "Gagal menyimpan berita."})
 	}
 	syncArticleCategory(article.ID, "", article.CategorySlug)
+	saveRevision(&article, claims.UserID, claims.Name, "Versi pertama")
 	detail := "Disimpan sebagai draf"
 	switch status {
 	case "published":
 		detail = "Langsung diterbitkan"
 	case "review":
 		detail = "Dikirim ke editor untuk disetujui"
+	case "scheduled":
+		detail = "Dijadwalkan terbit " + wibText(publishAt)
 	}
 	logActivity(c, "buat", "berita", article.ID, article.Title, detail)
 	return c.Status(201).JSON(fiber.Map{"success": true, "data": article})
@@ -517,6 +552,7 @@ func UpdateNews(c *fiber.Ctx) error {
 		Status     string `json:"status"`
 		IsFeatured *bool  `json:"isFeatured"`
 		IsTrending *bool  `json:"isTrending"`
+		PublishAt  string `json:"publishAt"`
 	}
 	var input Input
 	if err := c.BodyParser(&input); err != nil {
@@ -561,6 +597,18 @@ func UpdateNews(c *fiber.Ctx) error {
 		if status != "draft" {
 			updates["review_note"] = ""
 		}
+		if status == "scheduled" {
+			t, msg := parsePublishAt(input.PublishAt)
+			if msg != "" {
+				return c.Status(400).JSON(fiber.Map{"success": false, "error": msg})
+			}
+			if article.PublishAt == nil || !article.PublishAt.Equal(*t) {
+				updates["publish_at"] = t
+			}
+		} else if article.PublishAt != nil {
+			// nil bertipe agar tidak dianggap "tidak berubah" saat dibandingkan di bawah
+			updates["publish_at"] = (*time.Time)(nil)
+		}
 	}
 	if input.IsFeatured != nil {
 		updates["is_featured"] = *input.IsFeatured
@@ -600,6 +648,15 @@ func UpdateNews(c *fiber.Ctx) error {
 	sort.Strings(changed)
 	updates["updated_by_id"] = claims.UserID
 	updates["updated_by_name"] = claims.Name
+	contentChanged := false
+	for key := range updates {
+		if revisionFields[key] {
+			contentChanged = true
+		}
+	}
+	if contentChanged {
+		ensureBaseRevision(&article)
+	}
 
 	if err := database.DB.Model(&models.Article{}).Where("id = ?", article.ID).Updates(updates).Error; err != nil {
 		return c.Status(500).JSON(fiber.Map{"success": false, "error": "Gagal memperbarui berita."})
@@ -622,12 +679,23 @@ func UpdateNews(c *fiber.Ctx) error {
 			action = "terbitkan"
 		case status == "review":
 			action = "kirim"
+		case status == "scheduled":
+			action = "jadwalkan"
 		case article.Status == "published":
 			action = "tarik"
 		}
+	} else if _, ok := updates["publish_at"]; ok {
+		action = "jadwalkan"
 	}
 	database.DB.First(&article, article.ID)
-	logActivity(c, action, "berita", article.ID, article.Title, "Mengubah: "+strings.Join(changed, ", "))
+	detail := "Mengubah: " + strings.Join(changed, ", ")
+	if action == "jadwalkan" {
+		detail = "Terbit otomatis " + wibText(article.PublishAt)
+	}
+	if contentChanged {
+		saveRevision(&article, claims.UserID, claims.Name, detail)
+	}
+	logActivity(c, action, "berita", article.ID, article.Title, detail)
 	return c.JSON(fiber.Map{"success": true, "data": article})
 }
 
@@ -663,8 +731,9 @@ func ReviewNews(c *fiber.Ctx) error {
 		return c.Status(400).JSON(fiber.Map{"success": false, "error": "Berita ini tidak sedang menunggu persetujuan."})
 	}
 	var input struct {
-		Keputusan string `json:"keputusan"`
-		Catatan   string `json:"catatan"`
+		Keputusan  string `json:"keputusan"`
+		Catatan    string `json:"catatan"`
+		TerbitPada string `json:"terbit_pada"`
 	}
 	if err := c.BodyParser(&input); err != nil {
 		return c.Status(400).JSON(fiber.Map{"success": false, "error": "Format tidak valid."})
@@ -680,6 +749,14 @@ func ReviewNews(c *fiber.Ctx) error {
 	case "setujui":
 		updates["status"], updates["is_published"], updates["review_note"] = "published", true, ""
 		action, detail = "setujui", "Disetujui dan diterbitkan"
+		if strings.TrimSpace(input.TerbitPada) != "" {
+			t, msg := parsePublishAt(input.TerbitPada)
+			if msg != "" {
+				return c.Status(400).JSON(fiber.Map{"success": false, "error": msg})
+			}
+			updates["status"], updates["is_published"], updates["publish_at"] = "scheduled", false, t
+			detail = "Disetujui, terbit otomatis " + wibText(t)
+		}
 		if note != "" {
 			detail += ": " + note
 		}
@@ -698,6 +775,35 @@ func ReviewNews(c *fiber.Ctx) error {
 	database.DB.First(&article, article.ID)
 	logActivity(c, action, "berita", article.ID, article.Title, detail)
 	return c.JSON(fiber.Map{"success": true, "data": article})
+}
+
+// GetSitemapNews — GET /api/news/sitemap?page=1&limit=5000[&hours=48]
+// Data ringkas berita terbit untuk sitemap.xml & Google News (tanpa isi).
+func GetSitemapNews(c *fiber.Ctx) error {
+	limit := c.QueryInt("limit", 5000)
+	if limit <= 0 || limit > 5000 {
+		limit = 5000
+	}
+	page := c.QueryInt("page", 1)
+	if page < 1 {
+		page = 1
+	}
+	q := database.DB.Model(&models.Article{}).Where("is_published = ?", true)
+	if hours := c.QueryInt("hours", 0); hours > 0 && hours <= 24*7 {
+		q = q.Where("created_at >= ?", time.Now().Add(-time.Duration(hours)*time.Hour))
+	}
+	var total int64
+	q.Session(&gorm.Session{}).Count(&total)
+	c.Set("X-Total-Count", fmt.Sprintf("%d", total))
+	type item struct {
+		Slug      string    `json:"slug"`
+		Title     string    `json:"title"`
+		CreatedAt time.Time `json:"createdAt"`
+		UpdatedAt time.Time `json:"updatedAt"`
+	}
+	rows := make([]item, 0)
+	q.Session(&gorm.Session{}).Select("slug", "title", "created_at", "updated_at").Order("created_at desc, id desc").Limit(limit).Offset((page - 1) * limit).Scan(&rows)
+	return c.JSON(rows)
 }
 
 func generateSlug(title string) string {

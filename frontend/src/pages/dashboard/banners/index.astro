@@ -72,6 +72,27 @@ import DashboardLayout from '../../../layouts/DashboardLayout.astro';
       </div>
     </div>
 
+    <!-- Laporan iklan (tayang = terlihat di layar pengunjung) -->
+    <div class="report-card">
+      <div class="report-head">
+        <div>
+          <h3>Laporan Iklan</h3>
+          <p>Tayang = poster terlihat di layar pengunjung (min. separuh, ±1 detik). Klik = pengunjung membuka tautan poster.</p>
+        </div>
+        <div class="report-controls">
+          <input type="month" id="report-month" class="form-input" aria-label="Bulan laporan" />
+          <button type="button" class="btn btn-outline btn-sm" id="report-csv">Unduh CSV</button>
+        </div>
+      </div>
+      <div class="report-scroll">
+        <table class="report-table">
+          <thead><tr><th>Poster</th><th>Posisi</th><th class="num">Tayang</th><th class="num">Klik</th><th class="num">CTR</th><th></th></tr></thead>
+          <tbody id="report-rows"><tr><td colspan="6" class="report-empty">Memuat...</td></tr></tbody>
+          <tfoot id="report-total"></tfoot>
+        </table>
+      </div>
+    </div>
+
     <!-- Modal Tambah Poster -->
     <div class="modal-overlay" id="banner-modal">
       <div class="modal-content">
@@ -135,6 +156,15 @@ import DashboardLayout from '../../../layouts/DashboardLayout.astro';
               <p class="form-hint">Banner yang lebar akan terlalu kecil di HP. Isi versi HP (mis. 640×200) agar tetap terbaca.</p>
             </div>
 
+            <div class="form-group mt-4">
+              <label class="form-label">Jadwal Tayang (opsional, WIB)</label>
+              <div class="schedule-row">
+                <label>Mulai <input type="datetime-local" id="banner-start" class="form-input" /></label>
+                <label>Selesai <input type="datetime-local" id="banner-end" class="form-input" /></label>
+              </div>
+              <p class="form-hint">Kosongkan bila tanpa batas. Di luar jadwal, poster otomatis tidak tampil walau statusnya aktif.</p>
+            </div>
+
             <div class="form-check mt-4">
               <label class="check-label">
                 <input type="checkbox" id="banner-is-active" checked />
@@ -177,7 +207,7 @@ import DashboardLayout from '../../../layouts/DashboardLayout.astro';
           <span class="thumb-zoom">🔍</span>
         </a>
       </td>
-      <td><div class="poster-info"><span class="poster-title"></span></div></td>
+      <td><div class="poster-info"><span class="poster-title"></span><span class="poster-stat"></span></div></td>
       <td>
         <a target="_blank" rel="noopener noreferrer" class="poster-link">
                           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14">
@@ -845,6 +875,8 @@ import DashboardLayout from '../../../layouts/DashboardLayout.astro';
       el('banner-target-url').value = b.target_url || '';
       el('banner-placement').value = b.placement || 'kanan';
       el('banner-is-active').checked = !!b.is_active;
+      el('banner-start').value = toWib(b.start_at);
+      el('banner-end').value = toWib(b.end_at);
     }
     placementChanged();
     preview(b ? [b.image_url] : []);
@@ -861,7 +893,11 @@ import DashboardLayout from '../../../layouts/DashboardLayout.astro';
 
   async function load() {
     try {
-      const list: any[] = (await getJSON('/admin/banners')) || [];
+      const [list, stats] = await Promise.all([
+        getJSON('/admin/banners').then((x: any) => x || []),
+        getJSON('/admin/banners/stats').then((r: any) => r.banners || []).catch(() => []),
+      ]);
+      const last30: Record<number, any> = Object.fromEntries(stats.map((x: any) => [x.bannerId, x]));
       const active = list.filter((b) => b.is_active).length;
       const counts: Record<string, number> = { banners: list.length, active, inactive: list.length - active };
       document.querySelectorAll<HTMLElement>('[data-n]').forEach((n) => { n.textContent = String(counts[n.dataset.n!]); });
@@ -891,7 +927,12 @@ import DashboardLayout from '../../../layouts/DashboardLayout.astro';
           if (res?.ok) load(); else alert(res ? await errorText(res, 'Gagal mengubah posisi.') : 'Terjadi kesalahan.');
         });
         node.querySelector('.status-badge')!.classList.add(b.is_active ? 'badge-active' : 'badge-inactive');
-        setText(node, '.status-text', b.is_active ? 'Aktif di Beranda' : 'Nonaktif');
+        const st = last30[b.id];
+        setText(node, '.poster-stat', `30 hari: ${num(st?.views || 0)} tayang · ${num(st?.clicks || 0)} klik`);
+        const now = Date.now();
+        const notYet = b.start_at && new Date(b.start_at).getTime() > now;
+        const ended = b.end_at && new Date(b.end_at).getTime() <= now;
+        setText(node, '.status-text', !b.is_active ? 'Nonaktif' : notYet ? `Terjadwal mulai ${shortWib(b.start_at)}` : ended ? `Berakhir ${shortWib(b.end_at)}` : b.end_at ? `Tayang s.d. ${shortWib(b.end_at)}` : 'Aktif di Beranda');
         setText(node, '.date-text', formatDate(b.created_at));
         node.querySelector('.btn-edit')!.addEventListener('click', () => openModal(b));
         const toggle = node.querySelector('.btn-toggle') as HTMLButtonElement;
@@ -983,6 +1024,8 @@ import DashboardLayout from '../../../layouts/DashboardLayout.astro';
         image_mobile_url: mobile,
         target_url: el('banner-target-url').value.trim(),
         is_active: el('banner-is-active').checked,
+        start_at: el('banner-start').value,
+        end_at: el('banner-end').value,
         placement,
       }).catch(() => null);
       busy(null);
@@ -1000,6 +1043,8 @@ import DashboardLayout from '../../../layouts/DashboardLayout.astro';
         image_mobile_url: mobile,
         target_url: el('banner-target-url').value.trim(),
         is_active: el('banner-is-active').checked,
+        start_at: el('banner-start').value,
+        end_at: el('banner-end').value,
         placement,
       }).catch(() => null);
       if (!res?.ok) {
@@ -1013,5 +1058,104 @@ import DashboardLayout from '../../../layouts/DashboardLayout.astro';
     load();
   });
 
+  // ---------- jadwal & laporan ----------
+  function toWib(iso?: string) {
+    return iso ? new Date(iso).toLocaleString('sv-SE', { timeZone: 'Asia/Jakarta' }).replace(' ', 'T').slice(0, 16) : '';
+  }
+  function shortWib(iso: string) {
+    return new Date(iso).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  }
+  const num = (n: number) => Number(n || 0).toLocaleString('id-ID');
+  const ctr = (v: number, c: number) => (v ? `${((c / v) * 100).toFixed(2)}%` : '-');
+  const PLACEMENT: Record<string, string> = { header: 'Header', konten: 'Isi berita', carousel: 'Carousel', kanan: 'Samping kanan', kiri: 'Samping kiri', tengah: 'Lebar' };
+
+  function monthRange(value: string): [string, string] {
+    const [y, m] = value.split('-').map(Number);
+    const last = new Date(y, m, 0).getDate();
+    return [`${value}-01`, `${value}-${String(last).padStart(2, '0')}`];
+  }
+  function downloadCsv(name: string, rows: (string | number)[][]) {
+    const csv = rows.map((r) => r.map((x) => `"${String(x).replace(/"/g, '""')}"`).join(',')).join('\r\n');
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' }));
+    link.download = name;
+    link.click();
+    URL.revokeObjectURL(link.href);
+  }
+
+  let report: any[] = [];
+  async function loadReport() {
+    const month = el('report-month').value;
+    const [from, to] = monthRange(month);
+    const td = (text: string, cls = '') => { const c = document.createElement('td'); c.textContent = text; if (cls) c.className = cls; return c; };
+    try {
+      report = (await getJSON(`/admin/banners/stats?from=${from}&to=${to}`)).banners || [];
+    } catch {
+      report = [];
+    }
+    if (!report.length) {
+      const tr = document.createElement('tr');
+      const c = td('Belum ada data tayang pada bulan ini.', 'report-empty');
+      c.colSpan = 6;
+      tr.append(c);
+      el('report-rows').replaceChildren(tr);
+      el('report-total').replaceChildren();
+      return;
+    }
+    el('report-rows').replaceChildren(...report.map((r) => {
+      const tr = document.createElement('tr');
+      tr.dataset.banner = String(r.bannerId);
+      const daily = document.createElement('button');
+      daily.type = 'button';
+      daily.className = 'report-daily';
+      daily.textContent = 'CSV harian';
+      daily.addEventListener('click', async () => {
+        const d = await getJSON(`/admin/banners/stats?from=${from}&to=${to}&banner_id=${r.bannerId}`).catch(() => null);
+        if (!d) return alert('Gagal mengambil data harian.');
+        downloadCsv(`iklan-${r.title.replace(/[^\w-]+/g, '-').toLowerCase()}-${month}.csv`, [['Tanggal', 'Tayang', 'Klik', 'CTR'], ...d.days.map((x: any) => [x.day, x.views, x.clicks, ctr(x.views, x.clicks)])]);
+      });
+      const action = document.createElement('td');
+      action.append(daily);
+      tr.append(td(r.title + (r.deleted ? ' (dihapus)' : '')), td(PLACEMENT[r.placement] || r.placement || '-'), td(num(r.views), 'num'), td(num(r.clicks), 'num'), td(ctr(r.views, r.clicks), 'num'), action);
+      return tr;
+    }));
+    const views = report.reduce((a, r) => a + r.views, 0);
+    const clicks = report.reduce((a, r) => a + r.clicks, 0);
+    const tr = document.createElement('tr');
+    tr.append(td('Total'), td(''), td(num(views), 'num'), td(num(clicks), 'num'), td(ctr(views, clicks), 'num'), td(''));
+    el('report-total').replaceChildren(tr);
+  }
+
+  el('report-month').value = new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Jakarta' }).slice(0, 7);
+  el('report-month').addEventListener('change', loadReport);
+  el('report-csv').addEventListener('click', () => {
+    const month = el('report-month').value;
+    downloadCsv(`laporan-iklan-${month}.csv`, [['Poster', 'Posisi', 'Tayang', 'Klik', 'CTR'], ...report.map((r) => [r.title + (r.deleted ? ' (dihapus)' : ''), PLACEMENT[r.placement] || r.placement, r.views, r.clicks, ctr(r.views, r.clicks)])]);
+  });
+
   load();
+  loadReport();
 </script>
+
+<style is:global>
+  .report-card { margin-top: 24px; padding: 18px 20px; border-radius: 14px; background: var(--color-bg-card); border: 1px solid var(--color-border); }
+  .report-head { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; }
+  .report-head h3 { margin: 0 0 4px; font-size: 16px; color: var(--color-text-primary); }
+  .report-head p { margin: 0; font-size: 12.5px; color: var(--color-text-muted); max-width: 560px; }
+  .report-controls { display: flex; gap: 8px; align-items: center; }
+  .report-controls .form-input { width: auto; }
+  .report-scroll { overflow-x: auto; }
+  .report-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .report-table th { text-align: left; padding: 9px 10px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--color-text-muted); border-bottom: 1px solid var(--color-border); }
+  .report-table td { padding: 9px 10px; border-bottom: 1px solid var(--color-border); color: var(--color-text-primary); }
+  .report-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .report-table tfoot td { font-weight: 700; border-bottom: 0; }
+  .report-empty { text-align: center; color: var(--color-text-muted) !important; padding: 24px !important; }
+  .report-daily { padding: 4px 10px; border-radius: 6px; border: 1px solid var(--color-border); background: none; color: var(--color-text-secondary); font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap; }
+  .report-daily:hover { border-color: var(--color-accent); color: var(--color-accent); }
+  .poster-stat { display: block; margin-top: 3px; font-size: 11.5px; color: var(--color-text-muted); }
+  .schedule-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .schedule-row label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--color-text-secondary); }
+  .schedule-row input { color-scheme: light dark; }
+  @media (max-width: 520px) { .schedule-row { grid-template-columns: 1fr; } }
+</style>

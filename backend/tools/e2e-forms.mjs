@@ -160,6 +160,25 @@ try {
   check('sunting: tersimpan', await until(`location.pathname.startsWith('/dashboard/news') && !location.pathname.includes('edit')`, 12000));
   p = await pageHas(`/berita/${slug}`, 'Paragraf hasil sunting.');
   check('situs: hasil sunting langsung tampil, alamat tetap', p.status === 200 && p.has && (await pageHas(`/berita/${slug}`, title + ' Diubah')).has, p);
+  // --- riwayat versi: perubahan isi terlihat
+  await go(`/dashboard/news/edit?id=${created.ID}`);
+  check('versi: daftar versi tampil (2 versi)', await until(`document.querySelectorAll('#version-list li .version-actions').length === 2`));
+  await ev(`document.querySelector('#version-list .version-actions button').click()`);
+  check('versi: perbedaan isi ditandai', await until(`!document.getElementById('diff-modal').hidden && [...document.querySelectorAll('#diff-body ins')].some((e) => e.textContent.includes('sunting')) && [...document.querySelectorAll('#diff-body del')].some((e) => e.textContent.includes('pertama'))`));
+  check('versi: perubahan judul ditampilkan', (await ev(`document.getElementById('diff-meta').textContent.includes('Judul')`)) === true);
+  await click('#diff-close');
+  // --- jadwal terbit lewat isian di editor
+  await ev(`(() => { const i = document.getElementById('publish-at'); i.value = new Date(Date.now() + 86400000).toLocaleString('sv-SE', { timeZone: 'Asia/Jakarta' }).replace(' ', 'T').slice(0, 16); i.dispatchEvent(new Event('input')); return true; })()`);
+  check('jadwal: tombol berubah menjadi Jadwalkan', (await text('#publish-btn')) === 'Jadwalkan');
+  await click('#publish-btn');
+  check('jadwal: berita terjadwal & hilang dari situs', await until(`location.pathname.startsWith('/dashboard/news') && !location.pathname.includes('edit')`, 12000) && (await pageHas(`/berita/${slug}`, 'x')).status === 404);
+  await go('/dashboard/news/?status=scheduled');
+  check('daftar berita: status Terjadwal', await until(`[...document.querySelectorAll('.news-row')].some((r) => r.textContent.includes(${js(title + ' Diubah')}) && r.textContent.includes('Terjadwal'))`));
+  await go(`/dashboard/news/edit?id=${created.ID}`);
+  check('jadwal: isian jadwal terisi saat dibuka lagi', await until(`document.getElementById('publish-at').value !== '' && document.getElementById('publish-btn').textContent === 'Jadwalkan'`));
+  await ev(`(() => { const i = document.getElementById('publish-at'); i.value = ''; i.dispatchEvent(new Event('input')); return true; })()`);
+  await click('#publish-btn');
+  check('jadwal: dikosongkan → terbit sekarang', await until(`location.pathname.startsWith('/dashboard/news') && !location.pathname.includes('edit')`, 12000) && (await pageHas(`/berita/${slug}`, 'Paragraf hasil sunting.')).status === 200);
 
   // --- kategori
   await go('/dashboard/categories/');
@@ -233,6 +252,8 @@ try {
   await fill('#banner-placement', 'tengah');
   await submit('#banner-form');
   check('poster: simpan di posisi tengah', await until(`[...document.querySelectorAll('#banner-rows tr')].some((r) => r.textContent.includes(${js(`Poster Tengah ${run}`)}))`));
+  check('poster: angka tayang 30 hari tampil', (await ev(`[...document.querySelectorAll('#banner-rows .poster-stat')].some((e) => e.textContent.includes('30 hari'))`)) === true);
+  check('laporan iklan: tabel bulan ini termuat', await until(`!document.getElementById('report-rows').textContent.includes('Memuat')`) && /^\d{4}-\d{2}$/.test(await ev(`document.getElementById('report-month').value`)));
   const posterRow = `[...document.querySelectorAll('#banner-rows tr')].find((r) => r.textContent.includes(${js(`Poster Tengah ${run}`)}))`;
   await ev(`${posterRow}.querySelector('.btn-edit').click()`);
   check('poster: form ubah terisi', await until(`document.getElementById('banner-modal-title').textContent === 'Ubah Poster' && document.getElementById('banner-title').value === ${js(`Poster Tengah ${run}`)} && document.getElementById('preview-img').src.includes('/uploads/')`));

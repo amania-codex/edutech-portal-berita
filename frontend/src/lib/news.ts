@@ -6,7 +6,7 @@ import { API_BASE, BACKEND_URL } from './config';
 
 // Saat build, data boleh diambil dari alamat lokal backend (mis. http://127.0.0.1:3021)
 // tanpa lewat domain publik. Tidak pernah ikut ke halaman.
-const FETCH_BASE =
+export const FETCH_BASE =
   import.meta.env.SSR && globalThis.process?.env?.API_INTERNAL_URL
     ? `${globalThis.process.env.API_INTERNAL_URL}/api`
     : API_BASE;

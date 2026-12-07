@@ -244,7 +244,7 @@ import DashboardLayout from '../../../layouts/DashboardLayout.astro';
       el('a-author').textContent = n.author;
       el('a-created').textContent = formatDate(n.createdAt, long);
       el('a-updated').textContent = formatDate(raw.UpdatedAt, long);
-      el('a-status').textContent = published ? '● Terbit' : reviewing ? '◐ Menunggu persetujuan' : '○ Draft';
+      el('a-status').textContent = published ? '● Terbit' : reviewing ? '◐ Menunggu persetujuan' : raw.status === 'scheduled' ? '◷ Terjadwal' : '○ Draft';
       el('a-status').classList.add(published ? 'badge-published' : 'badge-draft');
       show(el('a-featured'), !!raw.isFeatured);
       show(el('a-trending'), !!raw.isTrending);

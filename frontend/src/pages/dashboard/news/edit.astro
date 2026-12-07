@@ -36,6 +36,7 @@ import { API_BASE, BACKEND_URL } from '../../../lib/config';
     <div class="review-bar review-panel" id="review-panel" hidden>
       <p><b>Menunggu persetujuan.</b> Tulisan kontributor <b id="review-author"></b>. Periksa isinya, lalu setujui atau kembalikan dengan catatan.</p>
       <textarea id="review-catatan" rows="2" maxlength="2000" placeholder="Catatan untuk kontributor (wajib bila dikembalikan)"></textarea>
+      <label class="review-when">Terbitkan pada (opsional, WIB) <input type="datetime-local" id="review-terbit" /></label>
       <div class="review-actions">
         <button type="button" class="gb-btn-primary" id="review-approve">Setujui &amp; Terbitkan</button>
         <button type="button" class="gb-btn-secondary" id="review-reject">Kembalikan ke Kontributor</button>
@@ -78,6 +79,11 @@ import { API_BASE, BACKEND_URL } from '../../../lib/config';
               <svg class="chevron-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>
             </button>
             <div class="sb-section-body" id="sec-summary">
+              <div class="sb-field" id="schedule-field">
+                <label class="sb-label" for="publish-at">Jadwal terbit (opsional)</label>
+                <input type="datetime-local" id="publish-at" class="sb-input" />
+                <p class="schedule-hint">Kosongkan untuk terbit sekarang. Bila diisi (WIB), tombol menjadi "Jadwalkan" dan berita terbit otomatis pada waktunya.</p>
+              </div>
               <!-- Status ditentukan tombol "Terbitkan" / "Simpan Draft" di atas; isian ini disembunyikan -->
               <div class="sb-field" style="display:none">
                 <label class="sb-label">Status Publikasi</label>
@@ -151,6 +157,17 @@ import { API_BASE, BACKEND_URL } from '../../../lib/config';
               <p class="history-who" id="history-who"></p>
               <ol class="history-list" id="history-list"><li class="history-empty">Memuat...</li></ol>
               <a class="history-more" href="/dashboard/activity">Semua riwayat aktivitas →</a>
+            </div>
+          </div>
+
+          <div class="sb-section">
+            <button class="sb-section-toggle" data-target="sec-versions">
+              <span>Riwayat Versi Isi</span>
+              <svg class="chevron-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>
+            </button>
+            <div class="sb-section-body" id="sec-versions">
+              <p class="history-who">Setiap simpanan menyimpan salinan isi. Bandingkan dengan versi sebelumnya atau kembalikan versi lama.</p>
+              <ol class="history-list" id="version-list"><li class="history-empty">Memuat...</li></ol>
             </div>
           </div>
 
@@ -234,6 +251,26 @@ import { API_BASE, BACKEND_URL } from '../../../lib/config';
         <div class="bi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></div>
         <span>Video</span>
       </button>
+    </div>
+  </div>
+
+  <!-- Perbandingan versi -->
+  <div class="diff-overlay" id="diff-modal" hidden>
+    <div class="diff-box" role="dialog" aria-modal="true" aria-labelledby="diff-title">
+      <div class="diff-head">
+        <div>
+          <h3 id="diff-title">Perbandingan versi</h3>
+          <p id="diff-sub"></p>
+        </div>
+        <button type="button" class="gb-icon-btn" id="diff-close" title="Tutup">✕</button>
+      </div>
+      <p class="diff-legend"><ins>teks ditambahkan</ins> <del>teks dihapus</del></p>
+      <div class="diff-meta" id="diff-meta"></div>
+      <div class="diff-body" id="diff-body"></div>
+      <div class="diff-actions">
+        <button type="button" class="gb-btn-secondary" id="diff-cancel">Tutup</button>
+        <button type="button" class="gb-btn-primary" id="diff-restore">Kembalikan ke versi ini</button>
+      </div>
     </div>
   </div>
 
@@ -353,6 +390,8 @@ import { API_BASE, BACKEND_URL } from '../../../lib/config';
   .review-panel { background: rgba(37, 99, 235, 0.08); border: 1px solid rgba(37, 99, 235, 0.3); color: var(--color-text-primary); }
   .review-panel p { margin: 0 0 8px; }
   .review-panel textarea { width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--color-border); background: var(--color-bg-card); color: var(--color-text-primary); font: inherit; resize: vertical; }
+  .review-when { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; font-size: 12px; color: var(--color-text-secondary); }
+  .review-when input { padding: 5px 8px; border-radius: 6px; border: 1px solid var(--color-border); background: var(--color-bg-card); color: var(--color-text-primary); color-scheme: light dark; }
   .review-actions { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
 
   /* === LAYOUT === */
@@ -678,6 +717,23 @@ import { API_BASE, BACKEND_URL } from '../../../lib/config';
   .history-list li { font-size: 12px; line-height: 1.45; color: var(--color-text-secondary); border-left: 2px solid var(--color-border); padding-left: 8px; }
   .history-list li b { color: var(--color-text-primary); }
   .history-list time { display: block; font-size: 11px; color: var(--color-text-muted); }
+  .version-actions { display: flex; gap: 10px; margin-top: 3px; }
+  .version-actions button { padding: 0; border: 0; background: none; color: var(--color-accent); font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; }
+  .version-actions button:disabled { color: var(--color-text-muted); cursor: default; }
+  .version-current { font-size: 10.5px; font-weight: 700; color: #16a34a; margin-left: 4px; }
+  .diff-overlay { position: fixed; inset: 0; z-index: 3000; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(15, 23, 42, 0.55); }
+  .diff-overlay[hidden] { display: none; }
+  .diff-box { width: min(860px, 100%); max-height: 90vh; display: flex; flex-direction: column; gap: 10px; padding: 18px 20px; border-radius: 14px; background: var(--color-bg-card); border: 1px solid var(--color-border); box-shadow: 0 20px 60px rgba(0,0,0,0.3); }
+  .diff-head { display: flex; justify-content: space-between; gap: 12px; }
+  .diff-head h3 { margin: 0; font-size: 16px; color: var(--color-text-primary); }
+  .diff-head p { margin: 2px 0 0; font-size: 12px; color: var(--color-text-muted); }
+  .diff-legend { margin: 0; font-size: 12px; display: flex; gap: 10px; }
+  .diff-meta { font-size: 12.5px; color: var(--color-text-secondary); }
+  .diff-meta div { margin-bottom: 4px; }
+  .diff-body { overflow-y: auto; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--color-border); background: var(--color-bg-primary); font-size: 14px; line-height: 1.7; color: var(--color-text-primary); white-space: pre-wrap; }
+  .diff-box ins { background: rgba(34, 197, 94, 0.22); color: inherit; text-decoration: none; border-radius: 3px; }
+  .diff-box del { background: rgba(239, 68, 68, 0.2); color: inherit; border-radius: 3px; }
+  .diff-actions { display: flex; justify-content: flex-end; gap: 8px; }
   .history-more { display: inline-block; margin-top: 10px; font-size: 12px; font-weight: 600; color: var(--color-accent); text-decoration: none; }
   .sb-hint { font-size: 11px; color: var(--color-text-muted); margin: 2px 0 0; }
 
@@ -1491,7 +1547,7 @@ import { API_BASE, BACKEND_URL } from '../../../lib/config';
         return;
       }
       if (role === 'kontributor') {
-        document.getElementById('publish-btn').textContent = 'Kirim ke Editor';
+        refreshPublishLabel();
         const opt = document.querySelector('#status option[value="published"]');
         if (opt) opt.textContent = 'Kirim ke editor untuk disetujui';
       }
@@ -1507,6 +1563,9 @@ import { API_BASE, BACKEND_URL } from '../../../lib/config';
       document.getElementById('breadcrumb-title').textContent = a.title;
       document.getElementById('slug').value = a.slug;
       document.getElementById('status').value = a.status === 'draft' ? 'draft' : 'published';
+      publishAtEl.value = a.status === 'scheduled' ? toWibInput(a.publishAt) : '';
+      refreshPublishLabel();
+      loadVersions();
       document.getElementById('tags').value = a.tags || '';
       document.getElementById('is-featured').checked = !!a.isFeatured;
       showHistory(a);
@@ -1520,7 +1579,7 @@ import { API_BASE, BACKEND_URL } from '../../../lib/config';
       blocks = parseHtmlToBlocks(toUrl(a.content || ''));
       if (blocks.length === 0) addBlock('paragraph', null);
       else renderBlocks();
-      indicatorEl.textContent = a.status === 'published' ? 'Terbit' : a.status === 'review' ? 'Menunggu persetujuan' : 'Draft';
+      indicatorEl.textContent = a.status === 'published' ? 'Terbit' : a.status === 'review' ? 'Menunggu persetujuan' : a.status === 'scheduled' ? `Terjadwal ${toWibInput(a.publishAt).replace('T', ' ')}` : 'Draft';
       document.getElementById('publish-btn').disabled = false;
       document.getElementById('save-draft-btn').disabled = false;
     } catch {
@@ -1528,8 +1587,30 @@ import { API_BASE, BACKEND_URL } from '../../../lib/config';
       showToast('error', 'Berita tidak ditemukan atau server tidak aktif.');
     }
   }
+
+  // ====== JADWAL TERBIT ======
+  const publishAtEl = document.getElementById('publish-at');
+  function publishLabel() {
+    const me = window.__staff;
+    if (me && me.role === 'kontributor') return 'Kirim ke Editor';
+    return publishAtEl.value ? 'Jadwalkan' : 'Terbitkan';
+  }
+  function refreshPublishLabel() { document.getElementById('publish-btn').textContent = publishLabel(); }
+  publishAtEl.addEventListener('input', refreshPublishLabel);
+  function scheduleForRole(user) {
+    if (user && user.role === 'kontributor') document.getElementById('schedule-field').style.display = 'none';
+    refreshPublishLabel();
+  }
+  scheduleForRole(window.__staff);
+  document.addEventListener('staff-ready', (e) => scheduleForRole(e.detail));
+  /** "2026-12-08T06:00" dalam WIB dari waktu ISO */
+  function toWibInput(iso) {
+    if (!iso) return '';
+    return new Date(iso).toLocaleString('sv-SE', { timeZone: 'Asia/Jakarta' }).replace(' ', 'T').slice(0, 16);
+  }
+
   // Siapa menulis & mengubah berita ini (dari catatan aktivitas di server)
-  const ACTION_LABEL = { buat: 'membuat', ubah: 'mengubah', terbitkan: 'menerbitkan', tarik: 'menarik (jadi draf)', hapus: 'menghapus', kirim: 'mengirim ke editor', setujui: 'menyetujui & menerbitkan', tolak: 'mengembalikan' };
+  const ACTION_LABEL = { buat: 'membuat', ubah: 'mengubah', terbitkan: 'menerbitkan', tarik: 'menarik (jadi draf)', hapus: 'menghapus', kirim: 'mengirim ke editor', setujui: 'menyetujui', tolak: 'mengembalikan', jadwalkan: 'menjadwalkan', pulihkan: 'mengembalikan versi lama' };
   function showHistory(a) {
     const who = document.getElementById('history-who');
     who.replaceChildren();
@@ -1594,9 +1675,11 @@ import { API_BASE, BACKEND_URL } from '../../../lib/config';
     indicator.textContent = 'Menyimpan...'; indicator.className = 'save-indicator saving';
     publishBtn.disabled = true; draftBtn.disabled = true;
 
-    // Tombol utama selalu menerbitkan (kontributor: dikirim ke editor), tombol Simpan Draft selalu draf
-    const status = isDraft ? 'draft' : 'published';
-    document.getElementById('status').value = status;
+    // Tombol utama: terbit sekarang, atau terjadwal bila jadwal diisi (kontributor: dikirim ke editor).
+    // Simpan Draft selalu draf.
+    const publishAt = publishAtEl.value;
+    const status = isDraft ? 'draft' : publishAt ? 'scheduled' : 'published';
+    document.getElementById('status').value = status === 'scheduled' ? 'published' : status;
     const payload = {
       title,
       slug: document.getElementById('slug').value.trim() || undefined,
@@ -1605,6 +1688,7 @@ import { API_BASE, BACKEND_URL } from '../../../lib/config';
       category: category,
       tags: document.getElementById('tags').value.trim(),
       status,
+      publishAt,
       isFeatured: document.getElementById('is-featured').checked,
       isTrending: document.getElementById('is-trending').checked,
     };
@@ -1621,7 +1705,9 @@ import { API_BASE, BACKEND_URL } from '../../../lib/config';
         indicator.textContent = 'Gagal'; indicator.className = 'save-indicator';
       } else {
         indicator.textContent = 'Tersimpan'; indicator.className = 'save-indicator saved';
-        showToast('success', result.data?.status === 'review' ? 'Terkirim ke editor. Berita terbit setelah disetujui.' : 'Berita berhasil diperbarui!');
+const saved = result.data?.status || status;
+        const when = result.data?.publishAt ? new Date(result.data.publishAt).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'medium', timeStyle: 'short' }) : '';
+        showToast('success', saved === 'published' ? 'Berita berhasil diperbarui!' : saved === 'review' ? 'Terkirim ke editor. Berita terbit setelah disetujui.' : saved === 'scheduled' ? `Dijadwalkan terbit ${when} WIB.` : 'Berhasil disimpan sebagai draft!');
         setTimeout(() => window.location.href = '/dashboard/news', 1200);
       }
     } catch {
@@ -1631,6 +1717,128 @@ import { API_BASE, BACKEND_URL } from '../../../lib/config';
       publishBtn.disabled = false; draftBtn.disabled = false;
     }
   }
+
+  // ====== RIWAYAT VERSI ======
+  const htmlText = (html) => {
+    const doc = new DOMParser().parseFromString(String(html || '').replace(/<\/(p|h[1-6]|li|blockquote|figure|div|tr)>/gi, '$&\n').replace(/<br\s*\/?>/gi, '\n'), 'text/html');
+    return (doc.body.textContent || '').replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n\n').trim();
+  };
+  /** Perbedaan per kata (LCS); teks sangat panjang dibandingkan per paragraf. */
+  function diffTokens(a, b) {
+    const n = a.length, m = b.length;
+    if (n * m > 6e6) return null;
+    const dp = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1));
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+    const out = [];
+    let i = 0, j = 0;
+    while (i < n && j < m) {
+      if (a[i] === b[j]) { out.push(['=', a[i]]); i++; j++; }
+      else if (dp[i + 1][j] >= dp[i][j + 1]) out.push(['-', a[i++]]);
+      else out.push(['+', b[j++]]);
+    }
+    while (i < n) out.push(['-', a[i++]]);
+    while (j < m) out.push(['+', b[j++]]);
+    return out;
+  }
+  function renderDiff(target, before, after) {
+    const split = (t) => t.split(/(\s+)/).filter((x) => x !== '');
+    let parts = diffTokens(split(before), split(after));
+    if (!parts) parts = diffTokens(before.split('\n'), after.split('\n')).map(([k, v]) => [k, v + '\n']);
+    target.replaceChildren(...parts.map(([kind, text]) => {
+      if (kind === '=') return document.createTextNode(text);
+      const el = document.createElement(kind === '+' ? 'ins' : 'del');
+      el.textContent = text;
+      return el;
+    }));
+  }
+  let versions = [];
+  let diffTarget = null;
+  async function loadVersions() {
+    const list = document.getElementById('version-list');
+    try {
+      const res = await fetch(`${API_BASE}/news/${articleId}/revisions`, { credentials: 'include' });
+      versions = res.ok ? await res.json() : [];
+    } catch { versions = []; }
+    if (!versions.length) {
+      const li = document.createElement('li');
+      li.className = 'history-empty';
+      li.textContent = 'Belum ada versi tersimpan. Versi dibuat setiap kali isi berita disimpan.';
+      return list.replaceChildren(li);
+    }
+    list.replaceChildren(...versions.map((v, idx) => {
+      const li = document.createElement('li');
+      const b = document.createElement('b');
+      b.textContent = v.userName || 'Sistem';
+      const time = document.createElement('time');
+      time.textContent = new Date(v.createdAt).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'medium', timeStyle: 'short' });
+      li.append(b);
+      if (idx === 0) { const cur = document.createElement('span'); cur.className = 'version-current'; cur.textContent = 'SEKARANG'; li.append(cur); }
+      li.append(v.note ? ` — ${v.note}` : '', time);
+      const actions = document.createElement('div');
+      actions.className = 'version-actions';
+      const view = document.createElement('button');
+      view.type = 'button';
+      view.textContent = idx < versions.length - 1 ? 'Lihat perubahan' : 'Lihat isi';
+      view.addEventListener('click', () => openDiff(idx));
+      actions.append(view);
+      li.append(actions);
+      return li;
+    }));
+  }
+  async function fetchVersion(id) {
+    const res = await fetch(`${API_BASE}/news/${articleId}/revisions/${id}`, { credentials: 'include' });
+    if (!res.ok) throw new Error(res.status);
+    return res.json();
+  }
+  async function openDiff(idx) {
+    const v = versions[idx];
+    const prevMeta = versions[idx + 1];
+    try {
+      const [cur, prev] = await Promise.all([fetchVersion(v.id), prevMeta ? fetchVersion(prevMeta.id) : null]);
+      diffTarget = cur;
+      const fmt = (x) => new Date(x.createdAt).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'medium', timeStyle: 'short' });
+      document.getElementById('diff-sub').textContent = prev
+        ? `Versi ${fmt(cur)} oleh ${cur.userName || 'Sistem'}, dibandingkan dengan versi sebelumnya (${fmt(prev)}, ${prev.userName || 'Sistem'})`
+        : `Versi ${fmt(cur)} oleh ${cur.userName || 'Sistem'} (versi paling awal)`;
+      const meta = document.getElementById('diff-meta');
+      meta.replaceChildren();
+      for (const [label, key] of [['Judul', 'title'], ['Kategori', 'category'], ['Tag', 'tags'], ['Nama penulis', 'author'], ['Foto utama', 'imageUrl']]) {
+        if (!prev || prev[key] === cur[key]) continue;
+        const row = document.createElement('div');
+        const strong = document.createElement('strong');
+        strong.textContent = label + ': ';
+        const span = document.createElement('span');
+        renderDiff(span, prev[key] || '', cur[key] || '');
+        row.append(strong, span);
+        meta.append(row);
+      }
+      renderDiff(document.getElementById('diff-body'), prev ? htmlText(prev.content) : '', htmlText(cur.content));
+      const restore = document.getElementById('diff-restore');
+      restore.hidden = idx === 0;
+      document.getElementById('diff-modal').hidden = false;
+    } catch {
+      showToast('error', 'Gagal memuat versi.');
+    }
+  }
+  const closeDiff = () => { document.getElementById('diff-modal').hidden = true; };
+  document.getElementById('diff-close').addEventListener('click', closeDiff);
+  document.getElementById('diff-cancel').addEventListener('click', closeDiff);
+  document.getElementById('diff-restore').addEventListener('click', async () => {
+    if (!diffTarget || !confirm('Kembalikan isi berita ke versi ini? Isi sekarang tetap tersimpan sebagai versi tersendiri.')) return;
+    const btn = document.getElementById('diff-restore');
+    btn.disabled = true;
+    try {
+      const res = await fetch(`${API_BASE}/news/${articleId}/revisions/${diffTarget.id}/restore`, { method: 'POST', credentials: 'include' });
+      const result = await res.json().catch(() => ({}));
+      if (!res.ok) return showToast('error', result.error || 'Gagal mengembalikan versi.');
+      showToast('success', 'Versi lama dikembalikan.');
+      setTimeout(() => window.location.reload(), 900);
+    } catch {
+      showToast('error', 'Terjadi kesalahan jaringan.');
+    } finally {
+      btn.disabled = false;
+    }
+  });
 
   // Persetujuan tulisan kontributor
   async function review(keputusan) {
@@ -1642,11 +1850,11 @@ import { API_BASE, BACKEND_URL } from '../../../lib/config';
       const res = await fetch(`${API_BASE}/news/${articleId}/review`, {
         method: 'POST', credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ keputusan, catatan }),
+        body: JSON.stringify({ keputusan, catatan, terbit_pada: keputusan === 'setujui' ? document.getElementById('review-terbit').value : '' }),
       });
       const result = await res.json().catch(() => ({}));
       if (!res.ok) { showToast('error', result.error || 'Gagal menyimpan keputusan.'); return; }
-      showToast('success', keputusan === 'setujui' ? 'Disetujui. Berita sudah terbit.' : 'Dikembalikan ke kontributor dengan catatan.');
+      showToast('success', keputusan === 'tolak' ? 'Dikembalikan ke kontributor dengan catatan.' : result.data?.status === 'scheduled' ? 'Disetujui. Berita terbit otomatis sesuai jadwal.' : 'Disetujui. Berita sudah terbit.');
       setTimeout(() => (window.location.href = '/dashboard/news?status=review'), 1200);
     } catch {
       showToast('error', 'Terjadi kesalahan jaringan.');

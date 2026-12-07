@@ -111,6 +111,34 @@ jobs:
           curl -s -o /tmp/g -w '%{http_code} %{content_type}\n' "$B$IMG" | grep "200 image/"
           BASE_URL=$B MIN_NEWS=2817 node backend/tools/check-images.mjs
 
+      - name: SEO - robots, sitemap, Google News, RSS, data terstruktur
+        run: |
+          B=http://localhost:8099
+          SITE=$(grep '^SITE_URL=' backend/.env | cut -d= -f2-)
+          curl -s $B/robots.txt | tee /tmp/robots.txt
+          grep -q "Sitemap: $SITE/sitemap.xml" /tmp/robots.txt
+          grep -q "Disallow: /dashboard" /tmp/robots.txt
+          curl -s -D /tmp/h.txt $B/sitemap.xml > /tmp/sitemap.xml
+          grep -qi "content-type: application/xml" /tmp/h.txt
+          grep -q "<sitemapindex" /tmp/sitemap.xml
+          grep -q "$SITE/sitemap-berita-1.xml" /tmp/sitemap.xml
+          test "$(curl -s $B/sitemap-berita-1.xml | grep -o '<loc>' | wc -l)" = 2817
+          curl -s $B/sitemap-berita-1.xml | grep -q "<loc>$SITE/berita/"
+          test "$(curl -s -o /dev/null -w '%{http_code}' $B/sitemap-berita-99.xml)" = 404
+          curl -s $B/sitemap-halaman.xml | grep -q "<loc>$SITE/kategori/pendidikan</loc>"
+          curl -s $B/news-sitemap.xml | grep -q 'xmlns:news="http://www.google.com/schemas/sitemap-news/0.9"'
+          curl -s $B/rss.xml | grep -q "<rss version=\"2.0\""
+          test "$(curl -s $B/rss.xml | grep -o '<item>' | wc -l)" = 50
+          SLUG=$(curl -s "$B/api/news?limit=1&lite=1" | grep -oE '"slug":"[^"]+"' | head -1 | cut -d'"' -f4)
+          curl -s "$B/berita/$SLUG" > /tmp/artikel.html
+          grep -q '"@type":"NewsArticle"' /tmp/artikel.html
+          grep -q "<link rel=\"canonical\" href=\"$SITE/berita/$SLUG\"" /tmp/artikel.html
+          grep -q 'property="og:type" content="article"' /tmp/artikel.html
+          curl -s $B/cari | grep -q 'name="robots" content="noindex'
+          curl -s $B/dashboard/ | grep -q 'name="robots" content="noindex'
+          node -e "const h=require('fs').readFileSync('/tmp/artikel.html','utf8');const m=h.match(/<script type=\"application\/ld\+json\">([\s\S]*?)<\/script>/);const d=JSON.parse(m[1]);if(!d[0].headline||!d[0].datePublished||!d[0].image||d[1]['@type']!=='BreadcrumbList')process.exit(1)"
+          echo "::notice::SEO: robots, sitemap (2817 berita), Google News, RSS, NewsArticle & canonical OK"
+
       - name: Uji seluruh fitur API lewat nginx (mode produksi)
         run: BASE_URL=http://localhost:8099 ADMIN_PASSWORD=kata-sandi-uji-panjang node backend/tools/smoke-test.mjs
 

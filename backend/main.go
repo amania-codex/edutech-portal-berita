@@ -5,6 +5,7 @@ import (
 	"os"
 
 	"news-portal-backend/database"
+	"news-portal-backend/handlers"
 	"news-portal-backend/routes"
 
 	"github.com/gofiber/fiber/v2"
@@ -23,6 +24,8 @@ func allowedOrigins() string {
 func main() {
 	loadDotEnv(".env")
 	database.Connect()
+	// Berita terjadwal diterbitkan otomatis
+	go handlers.RunScheduler()
 
 	app := fiber.New(fiber.Config{
 		AppName:   "EduTech News Portal API v1.0",

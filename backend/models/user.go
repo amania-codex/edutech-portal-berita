@@ -2,16 +2,16 @@ package models
 
 import (
 	"time"
-	
+
 	"gorm.io/gorm"
 )
 
 // User model — MVC Model layer
 type User struct {
 	gorm.Model
-	Name     string `json:"name" gorm:"type:varchar(100);not null"`
-	Email    string `json:"email" gorm:"type:varchar(150);unique;not null"`
-	Password string `json:"-" gorm:"type:varchar(255);not null"`
+	Name          string     `json:"name" gorm:"type:varchar(100);not null"`
+	Email         string     `json:"email" gorm:"type:varchar(150);unique;not null"`
+	Password      string     `json:"-" gorm:"type:varchar(255);not null"`
 	Role          string     `json:"role" gorm:"type:varchar(20);default:'user'"`
 	Phone         string     `json:"phone" gorm:"type:varchar(50)"`
 	Avatar        string     `json:"avatar" gorm:"type:varchar(500)"`

@@ -68,6 +68,7 @@ func Setup(app *fiber.App) {
 	api.Get("/news/trending", handlers.GetTrendingNews)
 	api.Get("/news/popular", handlers.GetPopularNews)
 	api.Get("/news/by-categories", handlers.GetNewsByCategories)
+	api.Get("/news/sitemap", handlers.GetSitemapNews)
 	api.Get("/news/resolve/:slug", handlers.ResolveNewsSlug)
 	api.Get("/news/slug/:slug", handlers.GetNewsBySlug)
 	api.Post("/news/:id<int>/view", viewLimiter, handlers.TrackNewsView)
@@ -89,6 +90,10 @@ func Setup(app *fiber.App) {
 	api.Put("/news/:id<int>", middleware.Protected(), middleware.StaffOnly(), handlers.UpdateNews)
 	api.Delete("/news/:id<int>", middleware.Protected(), middleware.StaffOnly(), handlers.DeleteNews)
 	api.Post("/news/:id<int>/review", middleware.Protected(), middleware.EditorOnly(), handlers.ReviewNews)
+	// Riwayat versi isi berita
+	api.Get("/news/:id<int>/revisions", middleware.Protected(), middleware.StaffOnly(), handlers.GetRevisions)
+	api.Get("/news/:id<int>/revisions/:rid<int>", middleware.Protected(), middleware.StaffOnly(), handlers.GetRevision)
+	api.Post("/news/:id<int>/revisions/:rid<int>/restore", middleware.Protected(), middleware.StaffOnly(), handlers.RestoreRevision)
 
 	api.Post("/newsletter", limiter.New(limiter.Config{Max: 10, Expiration: 1 * time.Minute}), handlers.Subscribe)
 	api.Get("/admin/newsletter", middleware.Protected(), middleware.AdminOnly(), handlers.GetSubscribers)
@@ -109,6 +114,9 @@ func Setup(app *fiber.App) {
 
 	// Banner / Poster routes
 	api.Get("/banners", handlers.GetActiveBanners)
+	// Hitung tayang & klik poster (dari browser pengunjung)
+	api.Post("/banners/track", limiter.New(limiter.Config{Max: 120, Expiration: 1 * time.Minute}), handlers.TrackBanners)
+	api.Get("/admin/banners/stats", middleware.Protected(), middleware.AdminOnly(), handlers.GetBannerStats)
 	api.Get("/admin/banners", middleware.Protected(), middleware.AdminOnly(), handlers.GetAllBanners)
 	api.Post("/admin/banners", middleware.Protected(), middleware.AdminOnly(), handlers.CreateBanner)
 	api.Put("/admin/banners/:id<int>", middleware.Protected(), middleware.AdminOnly(), handlers.UpdateBanner)

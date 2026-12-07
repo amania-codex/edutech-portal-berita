@@ -62,6 +62,11 @@ import { API_BASE, BACKEND_URL } from '../../../lib/config';
               <svg class="chevron-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>
             </button>
             <div class="sb-section-body" id="sec-summary">
+              <div class="sb-field" id="schedule-field">
+                <label class="sb-label" for="publish-at">Jadwal terbit (opsional)</label>
+                <input type="datetime-local" id="publish-at" class="sb-input" />
+                <p class="schedule-hint">Kosongkan untuk terbit sekarang. Bila diisi (WIB), tombol menjadi "Jadwalkan" dan berita terbit otomatis pada waktunya.</p>
+              </div>
               <!-- Status ditentukan tombol "Terbitkan" / "Simpan Draft" di atas; isian ini disembunyikan -->
               <div class="sb-field" style="display:none">
                 <label class="sb-label">Status Publikasi</label>
@@ -632,6 +637,9 @@ import { API_BASE, BACKEND_URL } from '../../../lib/config';
 
   .sb-label { font-size: 11.5px; font-weight: 600; color: var(--color-text-secondary); margin-bottom: 3px; display: block; }
   .sb-field { display: flex; flex-direction: column; }
+  .schedule-hint { margin: 4px 0 0; font-size: 11px; line-height: 1.4; color: var(--color-text-muted); }
+  #publish-at { color-scheme: light dark; }
+
   .sb-hint { font-size: 11px; color: var(--color-text-muted); margin: 2px 0 0; }
 
   .sb-input {
@@ -1400,9 +1408,11 @@ import { API_BASE, BACKEND_URL } from '../../../lib/config';
     indicator.textContent = 'Menyimpan...'; indicator.className = 'save-indicator saving';
     publishBtn.disabled = true; draftBtn.disabled = true;
 
-    // Tombol utama selalu menerbitkan (kontributor: dikirim ke editor), tombol Simpan Draft selalu draf
-    const status = isDraft ? 'draft' : 'published';
-    document.getElementById('status').value = status;
+    // Tombol utama: terbit sekarang, atau terjadwal bila jadwal diisi (kontributor: dikirim ke editor).
+    // Simpan Draft selalu draf.
+    const publishAt = publishAtEl.value;
+    const status = isDraft ? 'draft' : publishAt ? 'scheduled' : 'published';
+    document.getElementById('status').value = status === 'scheduled' ? 'published' : status;
     const data = {
       title,
       slug: document.getElementById('slug').value.trim() || undefined,
@@ -1412,6 +1422,7 @@ import { API_BASE, BACKEND_URL } from '../../../lib/config';
       tags: document.getElementById('tags').value.trim(),
       author: document.getElementById('author').value.trim(),
       status,
+      publishAt,
       isFeatured: document.getElementById('is-featured').checked,
       isTrending: document.getElementById('is-trending').checked,
     };
@@ -1428,8 +1439,9 @@ import { API_BASE, BACKEND_URL } from '../../../lib/config';
         indicator.textContent = 'Gagal'; indicator.className = 'save-indicator';
       } else {
         indicator.textContent = 'Tersimpan'; indicator.className = 'save-indicator saved';
-        const saved = result.data?.status || status;
-        showToast('success', saved === 'published' ? 'Berita berhasil diterbitkan!' : saved === 'review' ? 'Terkirim ke editor. Berita terbit setelah disetujui.' : 'Berhasil disimpan sebagai draft!');
+const saved = result.data?.status || status;
+        const when = result.data?.publishAt ? new Date(result.data.publishAt).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'medium', timeStyle: 'short' }) : '';
+        showToast('success', saved === 'published' ? 'Berita berhasil diterbitkan!' : saved === 'review' ? 'Terkirim ke editor. Berita terbit setelah disetujui.' : saved === 'scheduled' ? `Dijadwalkan terbit ${when} WIB.` : 'Berhasil disimpan sebagai draft!');
         setTimeout(() => window.location.href = '/dashboard/news', 1200);
       }
     } catch {
@@ -1438,6 +1450,28 @@ import { API_BASE, BACKEND_URL } from '../../../lib/config';
     } finally {
       publishBtn.disabled = false; draftBtn.disabled = false;
     }
+  }
+
+
+  // ====== JADWAL TERBIT ======
+  const publishAtEl = document.getElementById('publish-at');
+  function publishLabel() {
+    const me = window.__staff;
+    if (me && me.role === 'kontributor') return 'Kirim ke Editor';
+    return publishAtEl.value ? 'Jadwalkan' : 'Terbitkan';
+  }
+  function refreshPublishLabel() { document.getElementById('publish-btn').textContent = publishLabel(); }
+  publishAtEl.addEventListener('input', refreshPublishLabel);
+  function scheduleForRole(user) {
+    if (user && user.role === 'kontributor') document.getElementById('schedule-field').style.display = 'none';
+    refreshPublishLabel();
+  }
+  scheduleForRole(window.__staff);
+  document.addEventListener('staff-ready', (e) => scheduleForRole(e.detail));
+  /** "2026-12-08T06:00" dalam WIB dari waktu ISO */
+  function toWibInput(iso) {
+    if (!iso) return '';
+    return new Date(iso).toLocaleString('sv-SE', { timeZone: 'Asia/Jakarta' }).replace(' ', 'T').slice(0, 16);
   }
 
   // Kontributor: tulisan dikirim ke editor, bukan langsung terbit

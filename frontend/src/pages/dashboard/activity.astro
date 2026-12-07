@@ -28,6 +28,8 @@ import '../../styles/admin.css';
         <option value="kirim">Mengirim ke editor</option>
         <option value="setujui">Menyetujui</option>
         <option value="tolak">Menolak</option>
+        <option value="jadwalkan">Menjadwalkan</option>
+        <option value="pulihkan">Mengembalikan versi</option>
         <option value="hapus">Menghapus</option>
         <option value="tambah">Menambah akun</option>
       </select>
@@ -78,6 +80,8 @@ import '../../styles/admin.css';
     kirim: ['Mengirim ke editor', 'b-orange'],
     setujui: ['Menyetujui', 'b-green'],
     tolak: ['Menolak', 'b-red'],
+    jadwalkan: ['Menjadwalkan', 'b-orange'],
+    pulihkan: ['Mengembalikan versi', 'b-orange'],
   };
   const TYPE: Record<string, string> = { berita: 'Berita', video: 'Video', pengguna: 'Akun' };
   const ROLE: Record<string, string> = { admin: 'Admin', editor: 'Editor', penulis: 'Penulis', kontributor: 'Kontributor' };

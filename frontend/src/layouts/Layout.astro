@@ -3,16 +3,26 @@ export interface Props {
   title?: string;
   description?: string;
   image?: string;
+  /** "article" untuk halaman berita */
+  type?: "website" | "article";
+  /** halaman yang tidak perlu masuk Google (dashboard, akun, pencarian) */
+  noindex?: boolean;
 }
 
 import { DEFAULT_DESCRIPTION, getSettings } from "../lib/site";
+import { SITE_NAME, siteOrigin } from "../lib/seo";
 
 const settings = await getSettings();
 const {
   title = "EduTech News Portal",
   description = settings.site_description || DEFAULT_DESCRIPTION,
   image = "/favicon.svg",
+  type = "website",
+  noindex = false,
 } = Astro.props;
+const origin = siteOrigin(Astro.url);
+const canonical = origin + Astro.url.pathname;
+const absImage = /^https?:///.test(image) ? image : origin + image;
 ---
 
 <!doctype html>
@@ -27,19 +37,27 @@ const {
     <title>{title}</title>
     <meta name="description" content={description} />
     <meta name="keywords" content="berita pendidikan, teknologi, riset, kampus, universitas, indonesia" />
-    <meta name="robots" content="index, follow" />
+    <meta name="robots" content={noindex ? "noindex, follow" : "index, follow, max-image-preview:large"} />
+    {!noindex && <link rel="canonical" href={canonical} />}
+    <link rel="alternate" type="application/rss+xml" title={SITE_NAME} href="/rss.xml" />
 
     <!-- Open Graph -->
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
-    <meta property="og:image" content={image} />
-    <meta property="og:type" content="website" />
+    <meta property="og:image" content={absImage} />
+    <meta property="og:type" content={type} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:site_name" content={SITE_NAME} />
     <meta property="og:locale" content="id_ID" />
 
     <!-- Twitter Card -->
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={absImage} />
+
+    <!-- Data tambahan per halaman (mis. JSON-LD berita) -->
+    <slot name="head" />
 
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -77,6 +95,9 @@ const {
   <body>
     <slot />
     <script>
+      // Hitung tayang & klik iklan (Kelola Poster → Laporan)
+      import "../lib/ad-track";
+
       // Halaman statis: "x jam lalu" dan tanggal hari ini dihitung saat dibuka
       const day = 86_400_000;
       function ago(iso: string) {
