@@ -50,7 +50,8 @@ func GetUsers(c *fiber.Ctx) error {
 		DATE_FORMAT(users.created_at, '%Y-%m-%dT%H:%i:%s') AS created_at,
 		DATE_FORMAT(users.last_login_at, '%Y-%m-%dT%H:%i:%s') AS last_login_at,
 		(SELECT COUNT(*) FROM articles a WHERE a.author_id = users.id AND a.deleted_at IS NULL) AS article_count`).
-		Order("FIELD(users.role, 'admin', 'editor', 'penulis', 'kontributor', 'user'), users.name").
+		// tim redaksi di atas (urut nama); pembaca: pendaftar terbaru paling atas
+		Order("FIELD(users.role, 'admin', 'editor', 'penulis', 'kontributor', 'user'), CASE WHEN users.role = 'user' THEN users.created_at END DESC, users.name").
 		Limit(500).
 		Scan(&rows).Error
 	if err != nil {

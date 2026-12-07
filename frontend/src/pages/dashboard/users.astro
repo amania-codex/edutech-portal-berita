@@ -21,16 +21,21 @@ import '../../styles/admin.css';
       <p><span class="badge b-gray">Pembaca</span> Akun pengunjung (komentar, simpan berita, tiket event). Tidak bisa masuk dashboard.</p>
     </div>
 
+    <div class="card card-pad new-signups" id="new-signups" hidden>
+      <p class="ns-text"><b id="ns-count"></b> <span id="ns-names"></span></p>
+      <button type="button" class="btn btn-sm btn-outline" id="ns-show">Lihat Pembaca</button>
+    </div>
+
     <div class="filters">
       <input class="input" type="search" id="user-search" placeholder="Cari nama atau email..." />
       <select class="input" id="user-role-filter">
+        <option value="all" selected>Semua akun</option>
         <option value="staff">Tim redaksi</option>
         <option value="admin">Admin</option>
         <option value="editor">Editor</option>
         <option value="penulis">Penulis</option>
         <option value="kontributor">Kontributor</option>
-        <option value="user">Pembaca</option>
-        <option value="all">Semua akun</option>
+        <option value="user">Pembaca (pendaftar)</option>
       </select>
     </div>
 
@@ -97,6 +102,12 @@ import '../../styles/admin.css';
   .pw-row .input { flex: 1; }
   .user-mail { display: block; font-size: 12px; color: var(--color-text-muted); }
   #user-form .field { margin-bottom: 14px; }
+  .new-signups { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; border-left: 4px solid #2563eb; background: rgba(37, 99, 235, 0.06); }
+  .new-signups[hidden] { display: none; }
+  .ns-text { margin: 0; font-size: 13.5px; color: var(--color-text-secondary); }
+  .ns-text b { color: var(--color-text-primary); }
+  .badge-new { margin-left: 6px; font-size: 10px; vertical-align: middle; }
+  .user-joined { display: block; font-size: 11.5px; color: var(--color-text-muted); }
 </style>
 
 <script>
@@ -115,6 +126,24 @@ import '../../styles/admin.css';
   document.addEventListener('staff-ready', (e: any) => { me = e.detail; });
 
   const td = (text = '') => { const c = document.createElement('td'); c.textContent = text; return c; };
+  const WEEK = 7 * 24 * 60 * 60 * 1000;
+  // createdAt dari server tanpa zona waktu (WIB)
+  const joinedAt = (u: any) => (u.createdAt ? new Date(`${u.createdAt}+07:00`).getTime() : 0);
+  const isNew = (u: any) => u.role === 'user' && Date.now() - joinedAt(u) < WEEK;
+
+  /** Pendaftar (Pembaca) 7 hari terakhir: admin tinggal mengatur perannya bila perlu. */
+  async function loadNewSignups() {
+    try {
+      const readers: any[] = await getJSON('/admin/users?role=user');
+      const fresh = readers.filter(isNew);
+      el('new-signups').hidden = fresh.length === 0;
+      if (!fresh.length) return;
+      el('ns-count').textContent = `${fresh.length} pendaftar baru`;
+      const names = fresh.slice(0, 3).map((u) => u.name).join(', ') + (fresh.length > 3 ? `, dan ${fresh.length - 3} lainnya` : '');
+      el('ns-names').textContent = `dalam 7 hari terakhir (${names}). Semua otomatis menjadi Pembaca. Klik "Ubah" pada akunnya untuk menjadikan Kontributor.`;
+    } catch {}
+  }
+  el('ns-show').addEventListener('click', () => { el('user-role-filter').value = 'user'; el('user-search').value = ''; load(); });
   const badge = (text: string, cls: string) => { const b = document.createElement('span'); b.className = `badge ${cls}`; b.textContent = text; return b; };
 
   async function load() {
@@ -131,7 +160,9 @@ import '../../styles/admin.css';
         const tr = document.createElement('tr');
         tr.dataset.email = u.email;
         const name = td(u.name);
+        if (isNew(u)) { const nb = badge('Baru', 'b-blue badge-new'); nb.title = 'Mendaftar dalam 7 hari terakhir'; name.append(nb); }
         const mail = document.createElement('span'); mail.className = 'user-mail'; mail.textContent = u.email; name.append(mail);
+        if (u.createdAt) { const j = document.createElement('span'); j.className = 'user-joined'; j.textContent = `Daftar ${formatDate(u.createdAt, { day: 'numeric', month: 'short', year: 'numeric' })}`; name.append(j); }
         const [label, cls] = ROLE[u.role] || [u.role, 'b-gray'];
         const role = td(); role.append(badge(label, cls));
         const status = td(); status.append(u.suspended ? badge('Nonaktif', 'b-gray') : badge('Aktif', 'b-green'));
@@ -193,10 +224,11 @@ import '../../styles/admin.css';
     el('user-save').disabled = true;
     const res = await sendJSON(id ? `/admin/users/${id}` : '/admin/users', id ? 'PUT' : 'POST', body).catch(() => null);
     el('user-save').disabled = false;
-    if (res?.ok) { closeModal(); load(); return; }
+    if (res?.ok) { closeModal(); load(); loadNewSignups(); return; }
     el('user-error').textContent = res ? await errorText(res, 'Gagal menyimpan akun.') : 'Server tidak dapat dihubungi.';
     el('user-error').hidden = false;
   });
 
   load();
+  loadNewSignups();
 </script>

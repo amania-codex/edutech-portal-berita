@@ -69,6 +69,7 @@ const reg = await call('POST', '/api/auth/register', { body: { name: 'Pengguna U
 const user = cookieOf(reg);
 check('daftar pengguna', reg.status === 200 && user.startsWith('auth_token='), reg.data);
 check('daftar: pendaftar baru otomatis Pembaca (role user)', reg.data?.user?.role === 'user', reg.data);
+check('daftar: pendaftar terbaru paling atas di Akun Redaksi', (await call('GET', '/api/admin/users?role=all', { cookie: admin })).data.find((u) => u.role === 'user')?.email === email);
 check('email ganda ditolak', (await call('POST', '/api/auth/register', { body: { name: 'Ganda', email, password: 'rahasia123' } })).status >= 400);
 check('daftar: email tidak valid ditolak', (await call('POST', '/api/auth/register', { body: { name: 'Salah', email: 'bukan-email', password: 'rahasia123' } })).status === 400);
 check('daftar: nama terlalu panjang ditolak', (await call('POST', '/api/auth/register', { body: { name: 'N'.repeat(101), email: `panjang-${run}@contoh.id`, password: 'rahasia123' } })).status === 400);
