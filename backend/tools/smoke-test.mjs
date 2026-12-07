@@ -31,9 +31,10 @@ function check(name, ok, info) {
   console.log(`${ok ? '✓' : '✗'} ${name}`);
 }
 
-async function call(method, path, { body, cookie, form, headers = {} } = {}) {
-  const res = await fetch(BASE + path, {
+async function call(method, path, { body, cookie, form, headers = {}, redirect = 'follow' } = {}) {
+  const res = await fetch(path.startsWith('http') ? path : BASE + path, {
     method,
+    redirect,
     headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...(cookie ? { Cookie: cookie } : {}), ...headers },
     body: form || (body ? JSON.stringify(body) : undefined),
   });
@@ -648,6 +649,63 @@ await call('DELETE', `/api/news/${kj.ID}`, { cookie: edt.cookie });
   check('untuk anda: pembaca tanpa riwayat → kosong (bagian disembunyikan)', Array.isArray((await call('GET', '/api/user/recommendations', { cookie: fresh })).data) && (await call('GET', '/api/user/recommendations', { cookie: fresh })).data.length === 0);
   await call('DELETE', '/api/user/history', { cookie: user });
   for (const d of [A, B, D1, D2, D3]) await call('DELETE', `/api/news/${d.ID}`, { cookie: admin });
+}
+
+// ---------- masuk dengan Google (CI memakai server Google tiruan; tanpa pengaturan: tombol disembunyikan) ----------
+{
+  const st = await call('GET', '/api/auth/google/status');
+  check('google: status tersedia', st.status === 200 && typeof st.data.enabled === 'boolean', st.data);
+  if (!st.data.enabled) {
+    r = await call('GET', '/api/auth/google', { redirect: 'manual' });
+    check('google: belum diatur → kembali ke login dengan pesan', r.status === 302 && /\/login\?error=google-off$/.test(r.headers.get('location') || ''), r.headers.get('location'));
+  } else {
+    const FAKE = process.env.FAKE_GOOGLE || 'http://localhost:3999';
+    const setUser = (u) => fetch(FAKE + '/set-user', { method: 'POST', body: JSON.stringify(u) });
+    const cookiesOf = (res) => (res.headers.getSetCookie?.() || []).map((c) => c.split(';')[0]);
+    // Jalankan seluruh alur: situs → Google → callback → kembali ke situs
+    const flow = async (next = '', tamper = false) => {
+      const start = await call('GET', `/api/auth/google${next ? `?next=${encodeURIComponent(next)}` : ''}`, { redirect: 'manual' });
+      const state = cookiesOf(start).find((c) => c.startsWith('g_state='));
+      const google = await fetch(start.headers.get('location'), { redirect: 'manual' });
+      let back = new URL(google.headers.get('location'));
+      if (tamper) back.searchParams.set('state', 'state-palsu');
+      const cb = await call('GET', back.pathname + back.search, { redirect: 'manual', cookie: state });
+      return { start, state, cb, session: cookiesOf(cb).find((c) => c.startsWith('auth_token=') && c.length > 12), location: cb.headers.get('location') || '' };
+    };
+    let f = await flow('/berita/contoh');
+    const authUrl = new URL(f.start.headers.get('location'));
+    check('google: diarahkan ke Google dengan client_id, redirect_uri, scope & state', f.start.status === 302 && authUrl.searchParams.get('client_id') === 'uji-client' && authUrl.searchParams.get('redirect_uri').endsWith('/api/auth/google/callback') && authUrl.searchParams.get('scope') === 'openid email profile' && authUrl.searchParams.get('state')?.length === 32 && !!f.state, authUrl.toString());
+    check('google: masuk & kembali ke halaman asal', f.cb.status === 302 && !!f.session && f.location.endsWith('/berita/contoh'), [f.cb.status, f.location]);
+    let me = await call('GET', '/api/auth/profile', { cookie: f.session });
+    const googleUserId = me.data.id;
+    check('google: akun pembaca dibuat dari profil Google', me.status === 200 && me.data.email === 'google-uji@contoh.id' && me.data.name === 'Pengguna Google Uji' && me.data.role === 'user', me.data);
+    f = await flow();
+    me = await call('GET', '/api/auth/profile', { cookie: f.session });
+    check('google: masuk lagi → akun yang sama (tidak dobel), ke halaman akun', me.data.id === googleUserId && f.location.endsWith('/user'), [me.data.id, f.location]);
+    // akun lama dengan email sama otomatis tersambung
+    const existingEmail = `lama-google-${run}@contoh.id`;
+    await call('POST', '/api/auth/register', { body: { name: 'Akun Lama', email: existingEmail, password: 'rahasia123' } });
+    await setUser({ sub: `google-lama-${run}`, email: existingEmail.toUpperCase(), email_verified: true, name: 'Nama Google' });
+    f = await flow();
+    me = await call('GET', '/api/auth/profile', { cookie: f.session });
+    check('google: email yang sudah terdaftar tersambung ke akun lama', me.data.email === existingEmail && me.data.name === 'Akun Lama', me.data);
+    // staf diarahkan ke dashboard
+    await setUser({ sub: `google-admin-${run}`, email: ADMIN.email, email_verified: true });
+    f = await flow();
+    check('google: staf diarahkan ke dashboard', f.location.endsWith('/dashboard') && !!f.session, f.location);
+    // keamanan
+    await setUser({ sub: 'google-uji-1', email: 'google-uji@contoh.id', email_verified: true });
+    f = await flow('', true);
+    check('google: state palsu ditolak (tanpa sesi)', !f.session && /\/login\?error=google$/.test(f.location), f.location);
+    f = await flow('//situs-jahat.example/curi');
+    check('google: tujuan ke situs lain diabaikan', !f.location.includes('situs-jahat') && f.location.endsWith('/user'), f.location);
+    await setUser({ sub: `google-belum-${run}`, email: `belum-${run}@contoh.id`, email_verified: false });
+    f = await flow();
+    check('google: email belum terverifikasi ditolak', !f.session && f.location.endsWith('/login?error=google-email'), f.location);
+    r = await call('GET', '/api/auth/google/callback?code=kode-uji&state=x', { redirect: 'manual' });
+    check('google: callback tanpa cookie state ditolak', r.status === 302 && (r.headers.get('location') || '').endsWith('/login?error=google'));
+    await setUser({ sub: 'google-uji-1', email: 'google-uji@contoh.id', email_verified: true });
+  }
 }
 
 // ---------- berita terjadwal terbit otomatis ----------

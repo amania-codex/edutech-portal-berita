@@ -3,6 +3,7 @@
 import Layout from '../layouts/Layout.astro';
 import Navbar from '../components/Navbar.astro';
 import Footer from '../components/Footer.astro';
+import GoogleLogin from '../components/GoogleLogin.astro';
 
 // Redirect if already logged in
 
@@ -68,6 +69,8 @@ import Footer from '../components/Footer.astro';
             </span>
           </button>
         </form>
+
+        <GoogleLogin />
 
         <p class="auth-switch">
           Belum punya akun? <a href="/register" class="auth-link">Daftar sekarang</a>

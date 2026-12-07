@@ -55,6 +55,10 @@ func Setup(app *fiber.App) {
 	api.Post("/auth/register", authLimiter, handlers.Register)
 	api.Post("/auth/login", authLimiter, handlers.Login)
 	api.Post("/auth/logout", handlers.Logout)
+	// Masuk dengan Google
+	api.Get("/auth/google/status", handlers.GoogleStatus)
+	api.Get("/auth/google", handlers.GoogleLogin)
+	api.Get("/auth/google/callback", authLimiter, handlers.GoogleCallback)
 	api.Post("/auth/forgot-password", authLimiter, handlers.ForgotPassword)
 	api.Post("/auth/reset-password", authLimiter, handlers.ResetPassword)
 	api.Get("/auth/me", middleware.Protected(), handlers.GetMe)

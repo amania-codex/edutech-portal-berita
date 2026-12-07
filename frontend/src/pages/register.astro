@@ -3,6 +3,7 @@
 import Layout from '../layouts/Layout.astro';
 import Navbar from '../components/Navbar.astro';
 import Footer from '../components/Footer.astro';
+import GoogleLogin from '../components/GoogleLogin.astro';
 
 
 ---
@@ -93,6 +94,8 @@ import Footer from '../components/Footer.astro';
             </span>
           </button>
         </form>
+
+        <GoogleLogin label="Daftar dengan Google" />
 
         <p class="auth-switch">
           Sudah punya akun? <a href="/login" class="auth-link">Masuk sekarang</a>

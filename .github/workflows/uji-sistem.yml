@@ -56,7 +56,14 @@ jobs:
 
       - name: Jalankan backend
         working-directory: backend
+        env:
+          GOOGLE_CLIENT_ID: uji-client
+          GOOGLE_CLIENT_SECRET: uji-rahasia
+          GOOGLE_AUTH_URL: http://localhost:3999/auth
+          GOOGLE_TOKEN_URL: http://localhost:3999/token
+          GOOGLE_USERINFO_URL: http://localhost:3999/userinfo
         run: |
+          node tools/fake-google.mjs > /tmp/fake-google.log 2>&1 &
           /tmp/server > /tmp/server.log 2>&1 &
           for i in $(seq 1 60); do curl -sf http://localhost:3000/api/categories > /dev/null && exit 0; sleep 1; done
           cat /tmp/server.log

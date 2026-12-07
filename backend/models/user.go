@@ -22,6 +22,8 @@ type User struct {
 	// Akun yang dinonaktifkan admin tidak bisa masuk; tulisannya tetap ada.
 	Suspended   bool       `json:"suspended" gorm:"not null;default:false"`
 	LastLoginAt *time.Time `json:"lastLoginAt"`
+	// ID akun Google (masuk dengan Google); kosong bila belum pernah
+	GoogleID string `json:"-" gorm:"type:varchar(64);index"`
 }
 
 // Peran akun. Staf redaksi (admin, editor, penulis, kontributor) bisa masuk dashboard.
