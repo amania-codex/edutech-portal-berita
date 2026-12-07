@@ -597,6 +597,55 @@ r = await call('PUT', `/api/news/${kj.ID}`, { cookie: edt.cookie, body: { status
 check('jadwal dibatalkan (jadi draf) → waktu jadwal dihapus', r.status === 200 && r.data.data.status === 'draft' && !r.data.data.publishAt, r.data);
 await call('DELETE', `/api/news/${kj.ID}`, { cookie: edt.cookie });
 
+// ---------- rekomendasi ----------
+{
+  const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
+  const unsoed = (await call('GET', '/api/news/slug/unsoed-perkuat-sinergi-dengan-alumni-untuk-pengembangan-berkelanjutan?track=0')).data;
+  if (unsoed?.ID) {
+    r = await call('GET', `/api/news/${unsoed.ID}/related?limit=8`);
+    const titles = (r.data || []).map((a) => `${a.title} ${a.tags}`.toLowerCase());
+    check('rekomendasi: 8 berita terkait, tanpa berita itu sendiri, tanpa isi', r.status === 200 && r.data.length === 8 && !r.data.some((a) => a.ID === unsoed.ID) && r.data.every((a) => !a.content), r.data?.length);
+    check('rekomendasi: berita terkait nyambung (≥4 dari 6 teratas tentang Unsoed/alumni)', titles.slice(0, 6).filter((t) => t.includes('unsoed') || t.includes('alumni')).length >= 4, titles.slice(0, 6));
+  }
+  check('rekomendasi: berita tidak ada → 404', (await call('GET', '/api/news/999999999/related')).status === 404);
+
+  // Dua berita yang isinya tidak mirip, tetapi sering dibaca berurutan
+  const mk = async (title, body, tags) => (await call('POST', '/api/news', { cookie: admin, body: { title, content: `<p>${body}</p>`, tags, category: catName, status: 'published' } })).data.data;
+  const tok = `zx${run}`;
+  const A = await mk(`Festival layang layang pantai ${run}`, 'Festival layang layang meriah di pantai selatan dengan ratusan peserta.', 'layang');
+  const B = await mk(`Harga cabai naik di pasar ${run}`, 'Harga cabai rawit naik tajam menjelang akhir tahun di pasar tradisional.', 'cabai');
+  const D1 = await mk(`Robotika ${tok} siswa juara nasional`, `Tim robotika ${tok} sekolah meraih juara lomba robot nasional kategori sensor.`, `robotika, ${tok}`);
+  const D2 = await mk(`Robotika ${tok} latihan sensor ultrasonik`, `Ekstrakurikuler robotika ${tok} berlatih merakit sensor ultrasonik dan mikrokontroler.`, `robotika, ${tok}`);
+  const D3 = await mk(`Robotika ${tok} wakili provinsi`, `Siswa robotika ${tok} mewakili provinsi pada kompetisi robot mikrokontroler.`, `robotika, ${tok}`);
+  for (let i = 0; i < 3; i++) await call('POST', `/api/news/${B.ID}/view?prev=${A.ID}`);
+  // indeks kemiripan dibangun ulang di latar belakang (paling lama ±10 detik)
+  let rel = [];
+  for (let t = 0; t < 60; t += 3) {
+    rel = (await call('GET', `/api/news/${D1.ID}/related?limit=8`)).data || [];
+    if (rel.some((a) => a.ID === D2.ID)) break;
+    await sleep(3000);
+  }
+  check('rekomendasi: berita baru langsung masuk indeks (mirip → terkait)', rel.slice(0, 3).some((a) => a.ID === D2.ID) && rel.slice(0, 3).some((a) => a.ID === D3.ID), rel.map((a) => a.title));
+  r = await call('GET', `/api/news/${A.ID}/related?limit=8`);
+  check('rekomendasi: "pembaca juga membaca" (sering dibaca berurutan → terkait)', r.data.slice(0, 3).some((a) => a.ID === B.ID), r.data.map((a) => a.title));
+  check('rekomendasi: prev tidak valid diabaikan', (await call('POST', `/api/news/${B.ID}/view?prev=999999999`)).status === 200);
+
+  // Trending: yang ramai hari ini naik, meski berita lain total tayangannya jauh lebih besar
+  for (let i = 0; i < 12; i++) await call('POST', `/api/news/${D3.ID}/view`);
+  r = await call('GET', '/api/news/trending?limit=5');
+  check('trending: berita yang ramai hari ini naik', r.status === 200 && r.data.slice(0, 3).some((a) => a.ID === D3.ID), r.data.map((a) => `${a.title} (${a.viewCount})`));
+
+  // Pilihan untuk Anda: dari riwayat baca, tanpa yang sudah dibaca
+  for (const d of [D1, D2]) await call('POST', '/api/user/history', { cookie: user, body: { news_id: d.ID } });
+  r = await call('GET', '/api/user/recommendations?limit=6', { cookie: user });
+  check('untuk anda: menyarankan berita sejenis yang belum dibaca', r.status === 200 && r.data.some((a) => a.ID === D3.ID) && !r.data.some((a) => a.ID === D1.ID || a.ID === D2.ID), r.data?.map?.((a) => a.title));
+  check('untuk anda: perlu login', (await call('GET', '/api/user/recommendations')).status === 401);
+  const fresh = cookieOf(await call('POST', '/api/auth/register', { body: { name: 'Pembaca Baru', email: `baru-${run}@contoh.id`, password: 'rahasia123' } }));
+  check('untuk anda: pembaca tanpa riwayat → kosong (bagian disembunyikan)', Array.isArray((await call('GET', '/api/user/recommendations', { cookie: fresh })).data) && (await call('GET', '/api/user/recommendations', { cookie: fresh })).data.length === 0);
+  await call('DELETE', '/api/user/history', { cookie: user });
+  for (const d of [A, B, D1, D2, D3]) await call('DELETE', `/api/news/${d.ID}`, { cookie: admin });
+}
+
 // ---------- berita terjadwal terbit otomatis ----------
 {
   let live = false;

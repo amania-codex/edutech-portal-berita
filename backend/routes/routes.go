@@ -69,6 +69,7 @@ func Setup(app *fiber.App) {
 	api.Get("/news/popular", handlers.GetPopularNews)
 	api.Get("/news/by-categories", handlers.GetNewsByCategories)
 	api.Get("/news/sitemap", handlers.GetSitemapNews)
+	api.Get("/news/:id<int>/related", handlers.GetRelatedNews)
 	api.Get("/news/resolve/:slug", handlers.ResolveNewsSlug)
 	api.Get("/news/slug/:slug", handlers.GetNewsBySlug)
 	api.Post("/news/:id<int>/view", viewLimiter, handlers.TrackNewsView)
@@ -148,6 +149,7 @@ func Setup(app *fiber.App) {
 
 	// User Tickets
 	api.Get("/user/tickets", middleware.Protected(), handlers.GetUserTickets)
+	api.Get("/user/recommendations", middleware.Protected(), handlers.GetForYou)
 
 	// Event routes (Public)
 	api.Get("/events", handlers.GetEvents)

@@ -260,6 +260,17 @@ const displayEvents = eventsList
         </section>
       )}
 
+      <!-- PILIHAN UNTUK ANDA (hanya pembaca yang login & punya riwayat baca; diisi di browser) -->
+      <section class="news-section for-you" id="for-you" hidden aria-labelledby="for-you-heading">
+        <div class="section-heading">
+          <div>
+            <span class="eyebrow">BERDASARKAN BACAAN ANDA</span>
+            <h2 id="for-you-heading">Pilihan untuk Anda</h2>
+          </div>
+        </div>
+        <div class="for-you-grid" id="for-you-grid"></div>
+      </section>
+
       <!-- POPULER MINGGU INI (TRACK SCROLL) -->
       <section class="news-section" id="teknologi">
         <div class="section-heading">
@@ -493,3 +504,55 @@ const displayEvents = eventsList
     });
   }
 </script>
+
+<script>
+  import { API_BASE } from "../lib/config";
+  import { normalizeNews } from "../lib/news";
+
+  // Rekomendasi pribadi dari riwayat baca (backend: GET /api/user/recommendations)
+  fetch(`${API_BASE}/user/recommendations?limit=6`, { credentials: "include" })
+    .then((res) => (res.ok ? res.json() : []))
+    .then((list: any[]) => {
+      if (!Array.isArray(list) || list.length < 3) return;
+      const grid = document.getElementById("for-you-grid");
+      const section = document.getElementById("for-you");
+      if (!grid || !section) return;
+      grid.replaceChildren(
+        ...list.map((raw) => {
+          const n = normalizeNews(raw);
+          const a = document.createElement("a");
+          a.className = "for-you-card";
+          a.href = `/berita/${n.slug}`;
+          const img = document.createElement("img");
+          img.src = n.imageUrl;
+          img.alt = "";
+          img.loading = "lazy";
+          const body = document.createElement("span");
+          body.className = "for-you-body";
+          const cat = document.createElement("span");
+          cat.className = "for-you-cat";
+          cat.textContent = n.category;
+          const title = document.createElement("strong");
+          title.textContent = n.title;
+          body.append(cat, title);
+          a.append(img, body);
+          return a;
+        }),
+      );
+      section.hidden = false;
+    })
+    .catch(() => {});
+</script>
+
+<style is:global>
+  .for-you[hidden] { display: none; }
+  .for-you-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .for-you-card { display: flex; flex-direction: column; gap: 8px; color: inherit; text-decoration: none; }
+  .for-you-card img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 8px; background: var(--color-bg-hover); }
+  .for-you-body { display: flex; flex-direction: column; gap: 4px; }
+  .for-you-cat { font-size: 10px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-accent); }
+  .for-you-card strong { font-size: 14.5px; line-height: 1.35; color: var(--color-text-primary); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .for-you-card:hover strong { color: var(--color-accent); }
+  @media (max-width: 760px) { .for-you-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 420px) { .for-you-grid { grid-template-columns: 1fr; } }
+</style>

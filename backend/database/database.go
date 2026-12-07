@@ -70,6 +70,8 @@ func Connect() {
 		&models.Video{},
 		&models.BannerStat{},
 		&models.ArticleRevision{},
+		&models.ArticleCovisit{},
+		&models.ArticleDailyView{},
 	)
 	if err != nil {
 		log.Fatal("Failed to auto-migrate database!\n", err)

@@ -25,6 +25,9 @@ func PublishScheduled() int {
 			TargetTitle: truncate(a.Title, 255), Detail: "Terbit otomatis sesuai jadwal " + a.PublishAt.In(wib).Format("02/01/2006 15:04") + " WIB",
 		})
 	}
+	if len(due) > 0 {
+		MarkRecommendDirty()
+	}
 	return len(due)
 }
 

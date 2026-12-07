@@ -214,6 +214,10 @@ func TrackNewsView(c *fiber.Ctx) error {
 	if res.RowsAffected == 0 {
 		return c.Status(404).JSON(fiber.Map{"success": false})
 	}
+	// prev = berita yang dibaca sebelumnya dalam kunjungan yang sama (untuk "pembaca juga membaca")
+	if id, err := c.ParamsInt("id"); err == nil {
+		recordView(uint(id), uint(c.QueryInt("prev", 0)))
+	}
 	return c.JSON(fiber.Map{"success": true})
 }
 
@@ -234,8 +238,16 @@ func GetTrendingNews(c *fiber.Ctx) error {
 	if limit <= 0 || limit > 20 {
 		limit = 5
 	}
-	database.DB.Omit("content").Where("is_trending = ? AND is_published = ?", true, true).
-		Order("view_count desc").Limit(limit).Find(&articles)
+	// Berita yang ditandai redaksi "Trending" tampil lebih dulu, sisanya dihitung otomatis
+	var pinned []uint
+	database.DB.Model(&models.Article{}).Where("is_trending = ? AND is_published = ?", true, true).
+		Order("view_count desc").Limit(limit).Pluck("id", &pinned)
+	exclude := map[uint]bool{}
+	for _, id := range pinned {
+		exclude[id] = true
+	}
+	ids := append(pinned, trendingIDs(limit-len(pinned), exclude)...)
+	articles = liteArticlesInOrder(ids)
 	if len(articles) == 0 {
 		articles = mostViewed(limit, 30)
 	}

@@ -22,9 +22,11 @@ if (!raw) {
 const article = normalizeNews(raw);
 const editor = String(raw.updatedByName || "").trim();
 
-// Berita lain dari kategori yang sama: 2 untuk "Baca Juga", sisanya "Berita Terkait"
+// Rekomendasi (kemiripan isi + "pembaca juga membaca", lihat backend recommend_*.go):
+// 2 untuk "Baca Juga", sisanya "Berita Terkait". Bila gagal: berita terbaru sekategori.
 const others = async (path: string) => (await getNews(path).catch(() => [] as News[])).filter((n) => n.id !== article.id);
-let related = article.categorySlug ? await others(`/news?category=${encodeURIComponent(article.categorySlug)}&limit=9&lite=1`) : [];
+let related = await others(`/news/${article.id}/related?limit=8`);
+if (!related.length && article.categorySlug) related = await others(`/news?category=${encodeURIComponent(article.categorySlug)}&limit=9&lite=1`);
 if (related.length < 6) {
   const latest = await others(`/news?limit=9&lite=1`);
   related = [...related, ...latest.filter((n) => !related.some((r) => r.id === n.id))];
@@ -695,8 +697,15 @@ const shortDate = (d: string) =>
   const bmBtn = document.getElementById("bookmark-btn");
   const newsId = Number(bmBtn?.dataset.id);
 
-  // Tayangan dihitung dari browser
-  fetch(`${API_BASE}/news/${newsId}/view`, { method: "POST" }).catch(() => {});
+  // Tayangan dihitung dari browser. prev = berita yang dibaca sebelumnya dalam kunjungan ini
+  // (≤30 menit), untuk rekomendasi "pembaca juga membaca". Tidak menyimpan data pribadi.
+  let prev = 0;
+  try {
+    const last = JSON.parse(sessionStorage.getItem("lastRead") || "null");
+    if (last && last.id !== newsId && Date.now() - last.t < 30 * 60 * 1000) prev = last.id;
+    sessionStorage.setItem("lastRead", JSON.stringify({ id: newsId, t: Date.now() }));
+  } catch {}
+  fetch(`${API_BASE}/news/${newsId}/view${prev ? `?prev=${prev}` : ""}`, { method: "POST" }).catch(() => {});
 
   function showBookmark(saved: boolean) {
     bmBtn?.classList.toggle("bookmarked", saved);

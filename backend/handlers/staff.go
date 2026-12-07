@@ -89,6 +89,9 @@ func logActivity(c *fiber.Ctx, action, targetType string, targetID uint, title, 
 		entry.UserRole = claims.Role
 	}
 	database.DB.Create(&entry)
+	if targetType == "berita" {
+		MarkRecommendDirty()
+	}
 }
 
 func truncate(s string, n int) string {

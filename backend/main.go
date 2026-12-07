@@ -26,6 +26,8 @@ func main() {
 	database.Connect()
 	// Berita terjadwal diterbitkan otomatis
 	go handlers.RunScheduler()
+	// Rekomendasi berita (kemiripan isi) dibangun di latar belakang
+	go handlers.RunRecommender()
 
 	app := fiber.New(fiber.Config{
 		AppName:   "EduTech News Portal API v1.0",
