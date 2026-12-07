@@ -1,5 +1,5 @@
 ---
-export type StaffRole = 'admin' | 'editor' | 'penulis';
+export type StaffRole = 'admin' | 'editor' | 'penulis' | 'kontributor';
 export interface Props {
   title?: string;
   activeMenu?: string;
@@ -446,7 +446,7 @@ const { title = 'Dashboard', activeMenu = '', roles = ['admin'] } = Astro.props;
       const res = await fetch(`${API_GO}/auth/profile`, { credentials: 'include' });
       if (!res.ok) { window.location.href = '/login'; return; }
       const user = await res.json();
-      const ROLE_LABEL: Record<string, string> = { admin: 'Admin', editor: 'Editor', penulis: 'Penulis' };
+      const ROLE_LABEL: Record<string, string> = { admin: 'Admin', editor: 'Editor', penulis: 'Penulis', kontributor: 'Kontributor' };
       if (!ROLE_LABEL[user.role]) { window.location.href = '/user'; return; }
       const pageRoles = (document.body.dataset.pageRoles || 'admin').split(' ');
       if (!pageRoles.includes(user.role)) { window.location.href = '/dashboard'; return; }

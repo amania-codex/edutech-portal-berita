@@ -451,6 +451,40 @@ check('penulis: hapus berita sendiri', (await call('DELETE', `/api/news/${penDra
 check('riwayat: penghapusan tercatat dengan judul', (await logsOf(admin, penDraft.ID)).some((l) => l.action === 'hapus' && l.targetTitle === `Draf Penulis ${run}` && l.userId === penA.id));
 check('editor: hapus berita penulis', (await call('DELETE', `/api/news/${pn.ID}`, { cookie: edt.cookie })).status === 200);
 
+// ---------- kontributor: tulisan baru terbit setelah disetujui editor ----------
+const kon = await staffAccount('Kontributor', 'kontributor');
+check('akun: tambah kontributor', kon.status === 201 && kon.role === 'kontributor' && kon.cookie.startsWith('auth_token='), kon);
+check('kontributor: bisa masuk dashboard (profil)', (await call('GET', '/api/auth/profile', { cookie: kon.cookie })).data.role === 'kontributor');
+r = await call('POST', '/api/news', { cookie: kon.cookie, body: { title: `Tulisan Kontributor ${run}`, content: '<p>Isi tulisan kontributor.</p>', category: catName, status: 'published', author: 'Orang Lain', isFeatured: true } });
+const kn = r.data.data || {};
+check('kontributor: minta terbit → menunggu persetujuan', r.status === 201 && kn.status === 'review' && kn.isPublished === false && kn.author === kon.name && kn.isFeatured === false, r.data);
+check('kontributor: belum tampil di situs', (await call('GET', `/api/news/slug/${kn.slug}`)).status === 404);
+check('kontributor: terlihat di dashboard sendiri', (await call('GET', '/api/news?status=review&limit=100', { cookie: kon.cookie })).data.some((a) => a.ID === kn.ID));
+check('editor: daftar menunggu persetujuan', (await call('GET', '/api/news?status=review&limit=100', { cookie: edt.cookie })).data.some((a) => a.ID === kn.ID));
+check('ringkasan: jumlah menunggu persetujuan', (await call('GET', '/api/admin/stats', { cookie: admin })).data.news.review >= 1);
+check('kontributor: tidak bisa menyetujui sendiri', (await call('POST', `/api/news/${kn.ID}/review`, { cookie: kon.cookie, body: { keputusan: 'setujui' } })).status === 403);
+check('penulis: tidak bisa menyetujui', (await call('POST', `/api/news/${kn.ID}/review`, { cookie: penA.cookie, body: { keputusan: 'setujui' } })).status === 403);
+check('editor: tolak tanpa catatan ditolak', (await call('POST', `/api/news/${kn.ID}/review`, { cookie: edt.cookie, body: { keputusan: 'tolak' } })).status === 400);
+check('editor: keputusan tak dikenal ditolak', (await call('POST', `/api/news/${kn.ID}/review`, { cookie: edt.cookie, body: { keputusan: 'mungkin' } })).status === 400);
+r = await call('POST', `/api/news/${kn.ID}/review`, { cookie: edt.cookie, body: { keputusan: 'tolak', catatan: 'Tambahkan sumber dan foto.' } });
+check('editor: kembalikan dengan catatan', r.status === 200 && r.data.data.status === 'draft' && r.data.data.reviewNote === 'Tambahkan sumber dan foto.', r.data);
+r = await call('PUT', `/api/news/${kn.ID}`, { cookie: kon.cookie, body: { content: '<p>Isi diperbaiki, dengan sumber.</p>', status: 'published' } });
+check('kontributor: perbaiki & kirim ulang → menunggu, catatan hilang', r.status === 200 && r.data.data.status === 'review' && r.data.data.reviewNote === '' && r.data.data.isPublished === false, r.data);
+r = await call('POST', `/api/news/${kn.ID}/review`, { cookie: edt.cookie, body: { keputusan: 'setujui' } });
+check('editor: setujui → terbit', r.status === 200 && r.data.data.status === 'published' && r.data.data.isPublished === true && r.data.data.updatedByName === edt.name, r.data);
+check('setelah disetujui: tampil di situs', (await call('GET', `/api/news/slug/${kn.slug}`)).status === 200);
+check('setujui lagi ditolak (sudah terbit)', (await call('POST', `/api/news/${kn.ID}/review`, { cookie: edt.cookie, body: { keputusan: 'setujui' } })).status === 400);
+r = await call('PUT', `/api/news/${kn.ID}`, { cookie: kon.cookie, body: { title: 'Diubah setelah terbit' } });
+check('kontributor: tidak bisa mengubah setelah terbit', r.status === 403 && /disetujui/.test(r.data.error), r.data);
+check('kontributor: tidak bisa menghapus setelah terbit', (await call('DELETE', `/api/news/${kn.ID}`, { cookie: kon.cookie })).status === 403);
+logs = await logsOf(admin, kn.ID);
+check('riwayat: kirim, tolak (dengan catatan), kirim ulang, setujui', ['buat', 'tolak', 'kirim', 'setujui'].every((a) => logs.some((l) => l.action === a)) && logs.some((l) => l.action === 'tolak' && l.detail === 'Tambahkan sumber dan foto.'), logs.map((l) => l.action));
+check('riwayat: kontributor melihat keputusan editor pada tulisannya', (await logsOf(kon.cookie, kn.ID)).some((l) => l.action === 'setujui' && l.userId === edt.id));
+const konDraft = (await call('POST', '/api/news', { cookie: kon.cookie, body: { title: `Draf Kontributor ${run}`, content: '<p>Draf.</p>', status: 'draft' } })).data.data || {};
+check('kontributor: simpan draf', konDraft.status === 'draft');
+check('kontributor: hapus draf sendiri', (await call('DELETE', `/api/news/${konDraft.ID}`, { cookie: kon.cookie })).status === 200);
+check('editor: hapus tulisan kontributor', (await call('DELETE', `/api/news/${kn.ID}`, { cookie: edt.cookie })).status === 200);
+
 // ---------- CORS ----------
 r = await call('OPTIONS', '/api/news', { headers: { Origin: 'http://localhost:4321', 'Access-Control-Request-Method': 'PUT' } });
 check('CORS frontend diizinkan', r.headers.get('access-control-allow-origin') === 'http://localhost:4321' && r.headers.get('access-control-allow-credentials') === 'true');

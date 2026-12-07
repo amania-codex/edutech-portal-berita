@@ -64,7 +64,7 @@ func AdminOnly() fiber.Handler {
 
 // StaffOnly — admin, editor, dan penulis (staf redaksi)
 func StaffOnly() fiber.Handler {
-	return roleGuard("Akses ditolak. Hanya untuk tim redaksi.", models.RoleAdmin, models.RoleEditor, models.RolePenulis)
+	return roleGuard("Akses ditolak. Hanya untuk tim redaksi.", models.RoleAdmin, models.RoleEditor, models.RolePenulis, models.RoleKontributor)
 }
 
 // EditorOnly — admin dan editor

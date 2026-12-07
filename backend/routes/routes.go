@@ -88,6 +88,7 @@ func Setup(app *fiber.App) {
 	api.Post("/news", middleware.Protected(), middleware.StaffOnly(), handlers.CreateNews)
 	api.Put("/news/:id<int>", middleware.Protected(), middleware.StaffOnly(), handlers.UpdateNews)
 	api.Delete("/news/:id<int>", middleware.Protected(), middleware.StaffOnly(), handlers.DeleteNews)
+	api.Post("/news/:id<int>/review", middleware.Protected(), middleware.EditorOnly(), handlers.ReviewNews)
 
 	api.Post("/newsletter", limiter.New(limiter.Config{Max: 10, Expiration: 1 * time.Minute}), handlers.Subscribe)
 	api.Get("/admin/newsletter", middleware.Protected(), middleware.AdminOnly(), handlers.GetSubscribers)

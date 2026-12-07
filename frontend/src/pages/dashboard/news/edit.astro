@@ -5,7 +5,7 @@ import { API_BASE, BACKEND_URL } from '../../../lib/config';
 // Dibuka sebagai /dashboard/news/edit?id=123 (situs statis: satu halaman untuk semua artikel)
 ---
 
-<DashboardLayout title="Edit Berita" activeMenu="news" roles={["admin", "editor", "penulis"]}>
+<DashboardLayout title="Edit Berita" activeMenu="news" roles={["admin", "editor", "penulis", "kontributor"]}>
   <div class="gb-editor">
     <!-- Editor Toolbar (sticky inside content area) -->
     <div class="gb-toolbar">
@@ -25,6 +25,20 @@ import { API_BASE, BACKEND_URL } from '../../../lib/config';
         <button class="gb-icon-btn sidebar-toggle-btn" id="settings-toggle-btn" title="Pengaturan">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         </button>
+      </div>
+    </div>
+
+    <!-- Catatan editor (untuk kontributor) & panel persetujuan (untuk editor/admin) -->
+    <div class="review-bar review-note" id="review-note" hidden>
+      <b>Dikembalikan editor:</b> <span id="review-note-text"></span>
+      <small>Perbaiki tulisan, lalu klik "Kirim ke Editor" lagi.</small>
+    </div>
+    <div class="review-bar review-panel" id="review-panel" hidden>
+      <p><b>Menunggu persetujuan.</b> Tulisan kontributor <b id="review-author"></b>. Periksa isinya, lalu setujui atau kembalikan dengan catatan.</p>
+      <textarea id="review-catatan" rows="2" maxlength="2000" placeholder="Catatan untuk kontributor (wajib bila dikembalikan)"></textarea>
+      <div class="review-actions">
+        <button type="button" class="gb-btn-primary" id="review-approve">Setujui &amp; Terbitkan</button>
+        <button type="button" class="gb-btn-secondary" id="review-reject">Kembalikan ke Kontributor</button>
       </div>
     </div>
 
@@ -331,6 +345,14 @@ import { API_BASE, BACKEND_URL } from '../../../lib/config';
     cursor: pointer; transition: background 0.15s; white-space: nowrap;
   }
   .gb-btn-primary:hover { background: #be123c; }
+  .review-bar { margin: 12px 16px 0; padding: 12px 16px; border-radius: 10px; font-size: 13px; line-height: 1.5; }
+  .review-bar[hidden] { display: none; }
+  .review-note { background: rgba(220, 38, 38, 0.08); border: 1px solid rgba(220, 38, 38, 0.3); color: #b91c1c; }
+  .review-note small { display: block; margin-top: 4px; color: var(--color-text-muted); }
+  .review-panel { background: rgba(37, 99, 235, 0.08); border: 1px solid rgba(37, 99, 235, 0.3); color: var(--color-text-primary); }
+  .review-panel p { margin: 0 0 8px; }
+  .review-panel textarea { width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--color-border); background: var(--color-bg-card); color: var(--color-text-primary); font: inherit; resize: vertical; }
+  .review-actions { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
 
   /* === LAYOUT === */
   .gb-layout {
@@ -1458,15 +1480,32 @@ import { API_BASE, BACKEND_URL } from '../../../lib/config';
       const a = await res.json();
       // Penulis hanya boleh mengubah tulisannya sendiri
       const me = window.__staff || (await fetch(`${API_BASE}/auth/profile`, { credentials: 'include' }).then((r) => r.json()).catch(() => null));
-      if (me && me.role === 'penulis' && a.author_id !== me.id) {
+      const role = me ? me.role : '';
+      const own = me && a.author_id === me.id;
+      if ((role === 'penulis' && !own) || (role === 'kontributor' && (!own || a.status === 'published'))) {
         indicatorEl.textContent = 'Hanya baca';
-        showToast('error', 'Berita ini ditulis orang lain. Anda hanya dapat mengubah tulisan Anda sendiri.');
+        showToast('error', role === 'kontributor' && own
+          ? 'Berita ini sudah disetujui dan terbit. Perubahan selanjutnya dilakukan oleh editor.'
+          : 'Berita ini ditulis orang lain. Anda hanya dapat mengubah tulisan Anda sendiri.');
         return;
+      }
+      if (role === 'kontributor') {
+        document.getElementById('publish-btn').textContent = 'Kirim ke Editor';
+        const opt = document.querySelector('#status option[value="published"]');
+        if (opt) opt.textContent = 'Kirim ke editor untuk disetujui';
+      }
+      if (a.reviewNote && a.status === 'draft') {
+        document.getElementById('review-note-text').textContent = a.reviewNote;
+        document.getElementById('review-note').hidden = false;
+      }
+      if ((role === 'admin' || role === 'editor') && a.status === 'review') {
+        document.getElementById('review-author').textContent = a.author || '';
+        document.getElementById('review-panel').hidden = false;
       }
       titleEl.textContent = a.title;
       document.getElementById('breadcrumb-title').textContent = a.title;
       document.getElementById('slug').value = a.slug;
-      document.getElementById('status').value = a.status === 'published' ? 'published' : 'draft';
+      document.getElementById('status').value = a.status === 'draft' ? 'draft' : 'published';
       document.getElementById('tags').value = a.tags || '';
       document.getElementById('is-featured').checked = !!a.isFeatured;
       showHistory(a);
@@ -1480,7 +1519,7 @@ import { API_BASE, BACKEND_URL } from '../../../lib/config';
       blocks = parseHtmlToBlocks(toUrl(a.content || ''));
       if (blocks.length === 0) addBlock('paragraph', null);
       else renderBlocks();
-      indicatorEl.textContent = a.status === 'published' ? 'Terbit' : 'Draft';
+      indicatorEl.textContent = a.status === 'published' ? 'Terbit' : a.status === 'review' ? 'Menunggu persetujuan' : 'Draft';
       document.getElementById('publish-btn').disabled = false;
       document.getElementById('save-draft-btn').disabled = false;
     } catch {
@@ -1489,7 +1528,7 @@ import { API_BASE, BACKEND_URL } from '../../../lib/config';
     }
   }
   // Siapa menulis & mengubah berita ini (dari catatan aktivitas di server)
-  const ACTION_LABEL = { buat: 'membuat', ubah: 'mengubah', terbitkan: 'menerbitkan', tarik: 'menarik (jadi draf)', hapus: 'menghapus' };
+  const ACTION_LABEL = { buat: 'membuat', ubah: 'mengubah', terbitkan: 'menerbitkan', tarik: 'menarik (jadi draf)', hapus: 'menghapus', kirim: 'mengirim ke editor', setujui: 'menyetujui & menerbitkan', tolak: 'mengembalikan' };
   function showHistory(a) {
     const who = document.getElementById('history-who');
     who.replaceChildren();
@@ -1579,7 +1618,7 @@ import { API_BASE, BACKEND_URL } from '../../../lib/config';
         indicator.textContent = 'Gagal'; indicator.className = 'save-indicator';
       } else {
         indicator.textContent = 'Tersimpan'; indicator.className = 'save-indicator saved';
-        showToast('success', 'Berita berhasil diperbarui!');
+        showToast('success', result.data?.status === 'review' ? 'Terkirim ke editor. Berita terbit setelah disetujui.' : 'Berita berhasil diperbarui!');
         setTimeout(() => window.location.href = '/dashboard/news', 1200);
       }
     } catch {
@@ -1589,6 +1628,31 @@ import { API_BASE, BACKEND_URL } from '../../../lib/config';
       publishBtn.disabled = false; draftBtn.disabled = false;
     }
   }
+
+  // Persetujuan tulisan kontributor
+  async function review(keputusan) {
+    const catatan = document.getElementById('review-catatan').value.trim();
+    if (keputusan === 'tolak' && catatan.length < 3) return showToast('error', 'Tuliskan catatan perbaikan untuk kontributor.');
+    const buttons = [document.getElementById('review-approve'), document.getElementById('review-reject')];
+    buttons.forEach((b) => (b.disabled = true));
+    try {
+      const res = await fetch(`${API_BASE}/news/${articleId}/review`, {
+        method: 'POST', credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ keputusan, catatan }),
+      });
+      const result = await res.json().catch(() => ({}));
+      if (!res.ok) { showToast('error', result.error || 'Gagal menyimpan keputusan.'); return; }
+      showToast('success', keputusan === 'setujui' ? 'Disetujui. Berita sudah terbit.' : 'Dikembalikan ke kontributor dengan catatan.');
+      setTimeout(() => (window.location.href = '/dashboard/news?status=review'), 1200);
+    } catch {
+      showToast('error', 'Terjadi kesalahan jaringan.');
+    } finally {
+      buttons.forEach((b) => (b.disabled = false));
+    }
+  }
+  document.getElementById('review-approve').addEventListener('click', () => review('setujui'));
+  document.getElementById('review-reject').addEventListener('click', () => review('tolak'));
 
   document.getElementById('publish-btn').addEventListener('click', () => submitForm(false));
   document.getElementById('save-draft-btn').addEventListener('click', () => submitForm(true));

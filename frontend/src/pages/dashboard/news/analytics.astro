@@ -4,7 +4,7 @@ import DashboardLayout from '../../../layouts/DashboardLayout.astro';
 // Dibuka sebagai /dashboard/news/analytics?id=123 (situs statis: satu halaman untuk semua artikel)
 ---
 
-<DashboardLayout title="Analisis Berita" activeMenu="news" roles={["admin", "editor", "penulis"]}>
+<DashboardLayout title="Analisis Berita" activeMenu="news" roles={["admin", "editor", "penulis", "kontributor"]}>
   <div class="analytics-page">
 
     <!-- Header -->
@@ -235,6 +235,7 @@ import DashboardLayout from '../../../layouts/DashboardLayout.astro';
       const raw = await getJSON(`/news/${id}`);
       const n = normalizeNews(raw);
       const published = raw.status === 'published';
+      const reviewing = raw.status === 'review';
       const comments: any[] = (await getJSON(`/comments/news/${id}`).catch(() => [])) || [];
       const all = comments.flatMap((c) => [c, ...(c.replies || [])]);
 
@@ -243,7 +244,7 @@ import DashboardLayout from '../../../layouts/DashboardLayout.astro';
       el('a-author').textContent = n.author;
       el('a-created').textContent = formatDate(n.createdAt, long);
       el('a-updated').textContent = formatDate(raw.UpdatedAt, long);
-      el('a-status').textContent = published ? '● Terbit' : '○ Draft';
+      el('a-status').textContent = published ? '● Terbit' : reviewing ? '◐ Menunggu persetujuan' : '○ Draft';
       el('a-status').classList.add(published ? 'badge-published' : 'badge-draft');
       show(el('a-featured'), !!raw.isFeatured);
       show(el('a-trending'), !!raw.isTrending);

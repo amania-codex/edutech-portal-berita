@@ -16,7 +16,8 @@ import '../../styles/admin.css';
     <div class="card card-pad role-help">
       <p><span class="badge b-red">Admin</span> Semua menu, termasuk akun redaksi, poster, event, dan pengaturan situs.</p>
       <p><span class="badge b-orange">Editor</span> Menulis, mengubah, menerbitkan, dan menghapus <b>semua</b> berita; mengelola video.</p>
-      <p><span class="badge b-green">Penulis</span> Menulis berita dan hanya bisa mengubah atau menghapus <b>tulisannya sendiri</b>.</p>
+      <p><span class="badge b-green">Penulis</span> Menulis dan langsung menerbitkan berita; hanya bisa mengubah atau menghapus <b>tulisannya sendiri</b>.</p>
+      <p><span class="badge b-blue">Kontributor</span> Menulis berita yang <b>baru terbit setelah disetujui Editor/Admin</b>. Setelah terbit, perubahan dilakukan editor.</p>
       <p><span class="badge b-gray">Pembaca</span> Akun pengunjung (komentar, simpan berita, tiket event). Tidak bisa masuk dashboard.</p>
     </div>
 
@@ -27,6 +28,7 @@ import '../../styles/admin.css';
         <option value="admin">Admin</option>
         <option value="editor">Editor</option>
         <option value="penulis">Penulis</option>
+        <option value="kontributor">Kontributor</option>
         <option value="user">Pembaca</option>
         <option value="all">Semua akun</option>
       </select>
@@ -56,6 +58,7 @@ import '../../styles/admin.css';
               <label class="lbl" for="u-role">Peran</label>
               <select class="input" id="u-role">
                 <option value="penulis">Penulis</option>
+                <option value="kontributor">Kontributor (perlu persetujuan editor)</option>
                 <option value="editor">Editor</option>
                 <option value="admin">Admin</option>
                 <option value="user">Pembaca</option>
@@ -83,6 +86,7 @@ import '../../styles/admin.css';
 </DashboardLayout>
 
 <style is:global>
+  .adm .b-blue { background: rgba(37, 99, 235, 0.12); color: #2563eb; }
   .role-help { display: grid; gap: 6px; margin-bottom: 16px; font-size: 13px; color: var(--color-text-secondary); }
   .role-help p { margin: 0; }
   .role-help .badge { display: inline-block; min-width: 64px; text-align: center; margin-right: 6px; }
@@ -102,6 +106,7 @@ import '../../styles/admin.css';
     admin: ['Admin', 'b-red'],
     editor: ['Editor', 'b-orange'],
     penulis: ['Penulis', 'b-green'],
+    kontributor: ['Kontributor', 'b-blue'],
     user: ['Pembaca', 'b-gray'],
   };
   const modal = el('user-modal') as HTMLElement;

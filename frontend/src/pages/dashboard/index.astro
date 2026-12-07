@@ -2,7 +2,7 @@
 import DashboardLayout from '../../layouts/DashboardLayout.astro';
 ---
 
-<DashboardLayout title="Dashboard" activeMenu="dashboard" roles={["admin", "editor", "penulis"]}>
+<DashboardLayout title="Dashboard" activeMenu="dashboard" roles={["admin", "editor", "penulis", "kontributor"]}>
   <div class="dash-overview">
     <!-- Welcome Banner -->
     <div class="welcome-banner">
@@ -15,6 +15,10 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
           Tulis Berita
         </a>
     </div>
+
+    <a class="review-alert editor-only" id="review-alert" href="/dashboard/news?status=review" hidden>
+      <b id="review-count">0</b> berita kontributor menunggu persetujuan Anda →
+    </a>
 
     <!-- Stats Grid (4 Columns) -->
     <div class="stats-grid">
@@ -222,6 +226,10 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
   .rn-status { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 20px; }
   .status-published { background: rgba(34,197,94,0.12); color: #22c55e; }
   .status-draft { background: rgba(249,115,22,0.12); color: #f97316; }
+  .status-review { background: rgba(37,99,235,0.12); color: #2563eb; }
+  .review-alert { display: block; margin-bottom: 18px; padding: 14px 18px; border-radius: 12px; background: rgba(37,99,235,0.1); border: 1px solid rgba(37,99,235,0.3); color: #1d4ed8; font-weight: 600; text-decoration: none; }
+  .review-alert[hidden] { display: none; }
+  .review-alert b { font-size: 18px; }
   .rn-cat { font-size: 11px; color: var(--color-text-muted); }
   .rn-views { font-size: 11px; color: var(--color-text-muted); }
   .rn-edit-btn { display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 6px; color: var(--color-text-muted); transition: all 0.15s; flex-shrink: 0; }
@@ -272,6 +280,7 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
   getJSON('/auth/profile').then((u) => {
     el('welcome-name').textContent = u.name;
     if (u.role === 'penulis') el('welcome-sub').textContent = 'Angka di bawah ini dihitung dari berita yang Anda tulis.';
+    if (u.role === 'kontributor') el('welcome-sub').textContent = 'Tulisan Anda terbit setelah disetujui editor. Angka di bawah dihitung dari tulisan Anda.';
   }).catch(() => {});
 
   getJSON('/admin/stats').then((stats) => {
@@ -280,6 +289,8 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
     el('total-news').textContent = num(news.total);
     el('published-news').textContent = num(news.published);
     el('draft-news').textContent = num(news.draft);
+    el('review-count').textContent = num(news.review || 0);
+    el('review-alert').hidden = !news.review;
     el('total-views').textContent = num(news.views);
     document.querySelectorAll<HTMLElement>('[data-n]').forEach((n) => { n.textContent = num(comments[n.dataset.n!]); });
     const pct = (n: number) => (comments.total ? Math.round((n / comments.total) * 100) : 0);
@@ -314,13 +325,14 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
     el('recent-news').replaceChildren(...(list || []).map((raw: any) => {
       const n = normalizeNews(raw);
       const published = raw.status === 'published';
+      const review = raw.status === 'review';
       const node = clone('recent-template');
       (node.querySelector('img') as HTMLImageElement).src = n.imageUrl;
       const title = node.querySelector('.rn-title') as HTMLAnchorElement;
       title.textContent = n.title;
       title.href = published ? `/berita/${n.slug}` : `/dashboard/news/edit?id=${n.id}`;
-      setText(node, '.rn-status', published ? 'Terbit' : 'Draft');
-      node.querySelector('.rn-status')!.classList.add(published ? 'status-published' : 'status-draft');
+      setText(node, '.rn-status', published ? 'Terbit' : review ? 'Menunggu' : 'Draft');
+      node.querySelector('.rn-status')!.classList.add(published ? 'status-published' : review ? 'status-review' : 'status-draft');
       setText(node, '.rn-cat', n.category);
       setText(node, '.rn-views', `👁 ${n.viewCount.toLocaleString('id-ID')}`);
       (node.querySelector('.rn-edit-btn') as HTMLAnchorElement).href = `/dashboard/news/edit?id=${n.id}`;

@@ -234,6 +234,12 @@ try {
   await fill('#banner-placement', 'tengah');
   await submit('#banner-form');
   check('poster: simpan di posisi tengah', await until(`[...document.querySelectorAll('#banner-rows tr')].some((r) => r.textContent.includes(${js(`Poster Tengah ${run}`)}))`));
+  const posterRow = `[...document.querySelectorAll('#banner-rows tr')].find((r) => r.textContent.includes(${js(`Poster Tengah ${run}`)}))`;
+  await ev(`${posterRow}.querySelector('.btn-edit').click()`);
+  check('poster: form ubah terisi', await until(`document.getElementById('banner-modal-title').textContent === 'Ubah Poster' && document.getElementById('banner-title').value === ${js(`Poster Tengah ${run}`)} && document.getElementById('preview-img').src.includes('/uploads/')`));
+  await fill('#banner-target-url', 'https://contoh.id/iklan-uji');
+  await submit('#banner-form');
+  check('poster: tautan ditambahkan lewat Ubah', await until(`!document.getElementById('banner-modal').classList.contains('active') && ${posterRow}?.querySelector('.poster-link')?.href === 'https://contoh.id/iklan-uji'`) && await eventually('/', 'href="https://contoh.id/iklan-uji"'));
   check('situs: poster tampil di beranda', await eventually('/', `title="Poster Tengah ${run}"`));
   const middleRow = `[...document.querySelectorAll('#banner-rows tr')].find((r) => r.textContent.includes(${js(`Poster Tengah ${run}`)}))`;
   await ev(`(() => { const s = ${middleRow}.querySelector('.placement-select'); s.value = 'header'; s.dispatchEvent(new Event('change')); return true; })()`);
@@ -445,6 +451,24 @@ try {
 
   // ================= ADMIN: bersih-bersih =================
   await login(ADMIN.email, ADMIN.password);
+  // --- kontributor menulis (lewat API), admin menyetujui lewat panel di halaman edit
+  const konEmail = `kontributor-${run}@contoh.id`;
+  check('akun kontributor dibuat', (await ev(`fetch('/api/admin/users', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Kontributor Uji ${run}', email: ${js(konEmail)}, password: 'rahasia-kontributor', role: 'kontributor' }) }).then((r) => r.status)`)) === 201);
+  const konLogin = await (await api('/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: konEmail, password: 'rahasia-kontributor' }) })).json();
+  const konNews = (await (await api('/news', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${konLogin.token}` }, body: JSON.stringify({ title: `Tulisan Kontributor Uji ${run}`, content: '<p>Isi kontributor.</p>', category: 'Pendidikan', status: 'published' }) })).json()).data || {};
+  check('kontributor: tulisan menunggu persetujuan', konNews.status === 'review', konNews);
+  await go('/dashboard/');
+  check('ringkasan: pemberitahuan menunggu persetujuan', await until(`!document.getElementById('review-alert').hidden && Number(document.getElementById('review-count').textContent) >= 1`));
+  await go('/dashboard/news/?status=review');
+  check('daftar berita: saring menunggu persetujuan', await until(`[...document.querySelectorAll('.news-row')].some((r) => r.textContent.includes(${js(`Tulisan Kontributor Uji ${run}`)}) && r.textContent.includes('Menunggu persetujuan'))`));
+  await go(`/dashboard/news/edit?id=${konNews.ID}`);
+  check('edit: panel persetujuan tampil', await until(`!document.getElementById('review-panel').hidden`));
+  await click('#review-reject');
+  check('edit: kembalikan tanpa catatan ditolak', await until(`document.body.textContent.includes('Tuliskan catatan perbaikan')`));
+  await click('#review-approve');
+  check('edit: setujui → terbit di situs', await until(`location.search.includes('status=review')`, 12000) && (await pageHas(`/berita/${konNews.slug}`, 'Isi kontributor.')).status === 200);
+  check('hapus tulisan kontributor', (await ev(`fetch('/api/news/${konNews.ID}', { method: 'DELETE', credentials: 'include' }).then((r) => r.ok)`)) === true);
+
   await go('/dashboard/registrations/');
   const regRow = `[...document.querySelectorAll('#reg-rows tr')].find((r) => r.dataset.email === ${js(userEmail)})`;
   check('pendaftaran: tampil dengan bukti', await until(`!!${regRow} && !!${regRow}.querySelector('a[href*="/uploads/"]')`));

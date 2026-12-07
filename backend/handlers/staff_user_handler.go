@@ -15,7 +15,8 @@ import (
 var roleLabels = map[string]string{
 	models.RoleAdmin:   "Admin",
 	models.RoleEditor:  "Editor",
-	models.RolePenulis: "Penulis",
+	models.RolePenulis:     "Penulis",
+	models.RoleKontributor: "Kontributor",
 	models.RoleUser:    "Pembaca",
 }
 
@@ -36,7 +37,7 @@ func GetUsers(c *fiber.Ctx) error {
 	switch role := c.Query("role"); role {
 	case "", "all":
 	case "staff":
-		q = q.Where("users.role IN ?", []string{models.RoleAdmin, models.RoleEditor, models.RolePenulis})
+		q = q.Where("users.role IN ?", []string{models.RoleAdmin, models.RoleEditor, models.RolePenulis, models.RoleKontributor})
 	default:
 		q = q.Where("users.role = ?", role)
 	}
@@ -49,7 +50,7 @@ func GetUsers(c *fiber.Ctx) error {
 		DATE_FORMAT(users.created_at, '%Y-%m-%dT%H:%i:%s') AS created_at,
 		DATE_FORMAT(users.last_login_at, '%Y-%m-%dT%H:%i:%s') AS last_login_at,
 		(SELECT COUNT(*) FROM articles a WHERE a.author_id = users.id AND a.deleted_at IS NULL) AS article_count`).
-		Order("FIELD(users.role, 'admin', 'editor', 'penulis', 'user'), users.name").
+		Order("FIELD(users.role, 'admin', 'editor', 'penulis', 'kontributor', 'user'), users.name").
 		Limit(500).
 		Scan(&rows).Error
 	if err != nil {

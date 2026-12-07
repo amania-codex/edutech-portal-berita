@@ -19,6 +19,8 @@ type Article struct {
 	CreatedByName string `json:"createdByName" gorm:"type:varchar(100)"`
 	UpdatedByID   uint   `json:"updatedById" gorm:"default:0"`
 	UpdatedByName string `json:"updatedByName" gorm:"type:varchar(100)"`
+	// Catatan editor saat tulisan kontributor ditolak (dikosongkan saat dikirim ulang/disetujui)
+	ReviewNote string `json:"reviewNote" gorm:"type:text"`
 	Tags         string `json:"tags" gorm:"type:varchar(500)"`
 	ViewCount    int    `json:"viewCount" gorm:"default:0"`
 	ReadTime     int    `json:"readTime" gorm:"default:5"`

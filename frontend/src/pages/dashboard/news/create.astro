@@ -3,7 +3,7 @@ import DashboardLayout from '../../../layouts/DashboardLayout.astro';
 import { API_BASE, BACKEND_URL } from '../../../lib/config';
 ---
 
-<DashboardLayout title="Tulis Berita Baru" activeMenu="create-news" roles={["admin", "editor", "penulis"]}>
+<DashboardLayout title="Tulis Berita Baru" activeMenu="create-news" roles={["admin", "editor", "penulis", "kontributor"]}>
   <div class="gb-editor">
     <!-- Editor Toolbar (sticky inside content area) -->
     <div class="gb-toolbar">
@@ -1425,7 +1425,8 @@ import { API_BASE, BACKEND_URL } from '../../../lib/config';
         indicator.textContent = 'Gagal'; indicator.className = 'save-indicator';
       } else {
         indicator.textContent = 'Tersimpan'; indicator.className = 'save-indicator saved';
-        showToast('success', status === 'published' ? 'Berita berhasil diterbitkan!' : 'Berhasil disimpan sebagai draft!');
+        const saved = result.data?.status || status;
+        showToast('success', saved === 'published' ? 'Berita berhasil diterbitkan!' : saved === 'review' ? 'Terkirim ke editor. Berita terbit setelah disetujui.' : 'Berhasil disimpan sebagai draft!');
         setTimeout(() => window.location.href = '/dashboard/news', 1200);
       }
     } catch {
@@ -1435,6 +1436,16 @@ import { API_BASE, BACKEND_URL } from '../../../lib/config';
       publishBtn.disabled = false; draftBtn.disabled = false;
     }
   }
+
+  // Kontributor: tulisan dikirim ke editor, bukan langsung terbit
+  function kontributorLabels(user) {
+    if (!user || user.role !== 'kontributor') return;
+    document.getElementById('publish-btn').textContent = 'Kirim ke Editor';
+    const opt = document.querySelector('#status option[value="published"]');
+    if (opt) opt.textContent = 'Kirim ke editor untuk disetujui';
+  }
+  kontributorLabels(window.__staff);
+  document.addEventListener('staff-ready', (e) => kontributorLabels(e.detail));
 
   document.getElementById('publish-btn').addEventListener('click', () => submitForm(false));
   document.getElementById('save-draft-btn').addEventListener('click', () => submitForm(true));

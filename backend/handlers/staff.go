@@ -37,11 +37,39 @@ func canManageAllNews(claims *Claims) bool {
 	return claims != nil && (claims.Role == models.RoleAdmin || claims.Role == models.RoleEditor)
 }
 
+func isOwnArticle(claims *Claims, article *models.Article) bool {
+	return claims != nil && article.AuthorID != 0 && article.AuthorID == claims.UserID
+}
+
+// canViewArticle — boleh melihat draf: admin/editor semua, penulis & kontributor tulisannya sendiri.
+func canViewArticle(claims *Claims, article *models.Article) bool {
+	return canManageAllNews(claims) || (claims != nil && (claims.Role == models.RolePenulis || claims.Role == models.RoleKontributor) && isOwnArticle(claims, article))
+}
+
+// canEditArticle — penulis mengubah tulisannya sendiri; kontributor hanya selama belum terbit
+// (setelah disetujui, perubahan dilakukan editor).
 func canEditArticle(claims *Claims, article *models.Article) bool {
 	if canManageAllNews(claims) {
 		return true
 	}
-	return claims != nil && claims.Role == models.RolePenulis && article.AuthorID != 0 && article.AuthorID == claims.UserID
+	if !isOwnArticle(claims, article) {
+		return false
+	}
+	switch claims.Role {
+	case models.RolePenulis:
+		return true
+	case models.RoleKontributor:
+		return !article.IsPublished
+	}
+	return false
+}
+
+// editDeniedMessage — pesan penolakan yang menjelaskan alasannya.
+func editDeniedMessage(claims *Claims, article *models.Article, verb string) string {
+	if claims != nil && claims.Role == models.RoleKontributor && isOwnArticle(claims, article) && article.IsPublished {
+		return "Berita ini sudah disetujui dan terbit. Perubahan selanjutnya dilakukan oleh editor."
+	}
+	return "Anda hanya dapat " + verb + " berita yang Anda tulis sendiri."
 }
 
 // logActivity mencatat aksi ke riwayat. Gagal mencatat tidak membatalkan aksi.

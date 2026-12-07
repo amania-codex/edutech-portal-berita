@@ -76,7 +76,7 @@ import DashboardLayout from '../../../layouts/DashboardLayout.astro';
     <div class="modal-overlay" id="banner-modal">
       <div class="modal-content">
         <div class="modal-header">
-          <h3 class="modal-title">Tambah Poster Foto Baru</h3>
+          <h3 class="modal-title" id="banner-modal-title">Tambah Poster Foto Baru</h3>
           <button class="modal-close" id="modal-close">✕</button>
         </div>
         <div class="modal-body">
@@ -201,6 +201,7 @@ import DashboardLayout from '../../../layouts/DashboardLayout.astro';
       <td><span class="status-badge"><span class="badge-dot"></span><span class="status-text"></span></span></td>
       <td><span class="date-text"></span></td>
       <td class="text-right actions-cell">
+        <button class="btn-action btn-edit" title="Ubah judul, tautan, gambar, atau posisi">Ubah</button>
         <button class="btn-action btn-toggle"></button>
         <button class="btn-icon btn-delete" title="Hapus Poster">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -352,6 +353,7 @@ import DashboardLayout from '../../../layouts/DashboardLayout.astro';
     font-size: 13px;
   }
 
+  .btn-edit { margin-right: 6px; }
   .btn-action {
     padding: 6px 12px;
     border-radius: 6px;
@@ -687,10 +689,12 @@ import DashboardLayout from '../../../layouts/DashboardLayout.astro';
     overflow: hidden;
   }
 
+  /* tampil utuh: banner lebar & poster tegak sama-sama terlihat seluruhnya */
   .dropzone-preview img {
     width: 100%;
     height: 100%;
-    object-fit: cover;
+    object-fit: contain;
+    background: #0f172a;
   }
 
   .btn-change-img {
@@ -793,6 +797,7 @@ import DashboardLayout from '../../../layouts/DashboardLayout.astro';
   const dropzone = el('dropzone') as HTMLElement;
   const btnSave = el('btn-save') as HTMLButtonElement;
   let images: string[] = [];
+  let editingId: number | null = null;
 
   const HINTS: Record<string, string> = {
     kanan: 'Kolom samping kanan di beranda, halaman berita, kategori, dan pencarian. Gambar tegak/vertikal paling pas.',
@@ -828,12 +833,24 @@ import DashboardLayout from '../../../layouts/DashboardLayout.astro';
     el('mobile-group').hidden = value !== 'header' && value !== 'konten';
   }
 
-  function openModal() {
+  /** Tanpa argumen: tambah poster baru. Dengan poster: ubah poster itu (mis. menambahkan tautan). */
+  function openModal(b?: any) {
     form.reset();
-    preview([]);
-    mobilePreview('');
+    editingId = b?.id ?? null;
+    el('banner-modal-title').textContent = b ? 'Ubah Poster' : 'Tambah Poster Foto Baru';
+    // beberapa gambar sekaligus hanya saat menambah (carousel)
+    fileInput.multiple = !b;
+    if (b) {
+      el('banner-title').value = b.title || '';
+      el('banner-target-url').value = b.target_url || '';
+      el('banner-placement').value = b.placement || 'kanan';
+      el('banner-is-active').checked = !!b.is_active;
+    }
     placementChanged();
+    preview(b ? [b.image_url] : []);
+    mobilePreview(b?.image_mobile_url || '');
     modal.classList.add('active');
+    if (b) el('banner-target-url').focus();
   }
   const closeModal = () => modal.classList.remove('active');
 
@@ -850,7 +867,7 @@ import DashboardLayout from '../../../layouts/DashboardLayout.astro';
       document.querySelectorAll<HTMLElement>('[data-n]').forEach((n) => { n.textContent = String(counts[n.dataset.n!]); });
       if (!list.length) {
         const node = clone('empty-template');
-        node.querySelector('#btn-empty-add')?.addEventListener('click', openModal);
+        node.querySelector('#btn-empty-add')?.addEventListener('click', () => openModal());
         el('banner-rows').replaceChildren(node);
         return;
       }
@@ -876,6 +893,7 @@ import DashboardLayout from '../../../layouts/DashboardLayout.astro';
         node.querySelector('.status-badge')!.classList.add(b.is_active ? 'badge-active' : 'badge-inactive');
         setText(node, '.status-text', b.is_active ? 'Aktif di Beranda' : 'Nonaktif');
         setText(node, '.date-text', formatDate(b.created_at));
+        node.querySelector('.btn-edit')!.addEventListener('click', () => openModal(b));
         const toggle = node.querySelector('.btn-toggle') as HTMLButtonElement;
         toggle.textContent = b.is_active ? 'Nonaktifkan' : 'Aktifkan';
         toggle.classList.toggle('active', b.is_active);
@@ -924,7 +942,7 @@ import DashboardLayout from '../../../layouts/DashboardLayout.astro';
     if (urls.length) preview(urls);
   }
 
-  el('btn-add-banner').addEventListener('click', openModal);
+  el('btn-add-banner').addEventListener('click', () => openModal());
   el('modal-close').addEventListener('click', closeModal);
   el('btn-cancel').addEventListener('click', closeModal);
   modal.addEventListener('click', (e: Event) => { if (e.target === modal) closeModal(); });
@@ -957,6 +975,22 @@ import DashboardLayout from '../../../layouts/DashboardLayout.astro';
     const title = el('banner-title').value.trim();
     const placement = el('banner-placement').value;
     const mobile = placement === 'header' || placement === 'konten' ? el('banner-image-mobile').value.trim() : '';
+    if (editingId) {
+      busy('Menyimpan...');
+      const res = await sendJSON(`/admin/banners/${editingId}`, 'PUT', {
+        title,
+        image_url: images[0],
+        image_mobile_url: mobile,
+        target_url: el('banner-target-url').value.trim(),
+        is_active: el('banner-is-active').checked,
+        placement,
+      }).catch(() => null);
+      busy(null);
+      if (!res?.ok) return alert(res ? await errorText(res, 'Gagal menyimpan perubahan poster.') : 'Terjadi kesalahan saat menyimpan poster.');
+      closeModal();
+      load();
+      return;
+    }
     // Satu poster per gambar; untuk beberapa gambar judulnya diberi nomor urut
     for (const [n, image] of images.entries()) {
       busy(images.length > 1 ? `Menyimpan ${n + 1}/${images.length}...` : 'Menyimpan...');

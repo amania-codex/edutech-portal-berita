@@ -24,15 +24,17 @@ type User struct {
 	LastLoginAt *time.Time `json:"lastLoginAt"`
 }
 
-// Peran akun. Staf redaksi (admin, editor, penulis) bisa masuk dashboard.
+// Peran akun. Staf redaksi (admin, editor, penulis, kontributor) bisa masuk dashboard.
 const (
 	RoleAdmin   = "admin"
 	RoleEditor  = "editor"
 	RolePenulis = "penulis"
-	RoleUser    = "user"
+	// Kontributor menulis, tetapi tulisannya baru terbit setelah disetujui editor/admin
+	RoleKontributor = "kontributor"
+	RoleUser        = "user"
 )
 
 // IsStaffRole — peran yang boleh menulis berita.
 func IsStaffRole(role string) bool {
-	return role == RoleAdmin || role == RoleEditor || role == RolePenulis
+	return role == RoleAdmin || role == RoleEditor || role == RolePenulis || role == RoleKontributor
 }

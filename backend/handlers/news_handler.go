@@ -323,7 +323,7 @@ func GetNewsById(c *fiber.Ctx) error {
 		return c.Status(404).JSON(fiber.Map{"message": "Berita tidak ditemukan."})
 	}
 	// Draf hanya untuk staf yang berhak mengubahnya
-	if !article.IsPublished && !canEditArticle(staffClaims(c), &article) {
+	if !article.IsPublished && !canViewArticle(staffClaims(c), &article) {
 		return c.Status(404).JSON(fiber.Map{"message": "Berita tidak ditemukan."})
 	}
 	return c.JSON(article)
@@ -378,12 +378,22 @@ func generateExcerpt(content string, customExcerpt string) string {
 	return string(runes)
 }
 
-// newsStatus — hanya "published" atau "draft"
+// newsStatus — "published" (terbit), "review" (menunggu persetujuan editor) atau "draft"
 func newsStatus(s string) string {
-	if s == "published" {
-		return "published"
+	switch s {
+	case "published", "review":
+		return s
 	}
 	return "draft"
+}
+
+// statusFor — kontributor tidak bisa menerbitkan sendiri: permintaan terbit menjadi "review".
+func statusFor(claims *Claims, requested string) string {
+	status := newsStatus(requested)
+	if claims.Role == models.RoleKontributor && status == "published" {
+		return "review"
+	}
+	return status
 }
 
 var newsFieldLabels = map[string]string{
@@ -420,7 +430,7 @@ func CreateNews(c *fiber.Ctx) error {
 	}
 	claims := currentClaims(c)
 	// Penulis: nama di berita selalu nama akunnya, dan tidak bisa menandai unggulan/trending
-	if claims.Role == models.RolePenulis {
+	if claims.Role == models.RolePenulis || claims.Role == models.RoleKontributor {
 		input.Author = claims.Name
 		input.IsFeatured, input.IsTrending = false, false
 	}
@@ -445,7 +455,7 @@ func CreateNews(c *fiber.Ctx) error {
 		counter++
 	}
 
-	status := newsStatus(input.Status)
+	status := statusFor(claims, input.Status)
 	article := models.Article{
 		Title:         input.Title,
 		Slug:          slug,
@@ -472,8 +482,11 @@ func CreateNews(c *fiber.Ctx) error {
 	}
 	syncArticleCategory(article.ID, "", article.CategorySlug)
 	detail := "Disimpan sebagai draf"
-	if article.IsPublished {
+	switch status {
+	case "published":
 		detail = "Langsung diterbitkan"
+	case "review":
+		detail = "Dikirim ke editor untuk disetujui"
 	}
 	logActivity(c, "buat", "berita", article.ID, article.Title, detail)
 	return c.Status(201).JSON(fiber.Map{"success": true, "data": article})
@@ -488,7 +501,7 @@ func UpdateNews(c *fiber.Ctx) error {
 	}
 	claims := currentClaims(c)
 	if !canEditArticle(claims, &article) {
-		return c.Status(403).JSON(fiber.Map{"success": false, "error": "Anda hanya dapat mengubah berita yang Anda tulis sendiri."})
+		return c.Status(403).JSON(fiber.Map{"success": false, "error": editDeniedMessage(claims, &article, "mengubah")})
 	}
 
 	type Input struct {
@@ -508,7 +521,7 @@ func UpdateNews(c *fiber.Ctx) error {
 	if err := c.BodyParser(&input); err != nil {
 		return c.Status(400).JSON(fiber.Map{"success": false, "error": "Format tidak valid."})
 	}
-	if claims.Role == models.RolePenulis {
+	if claims.Role == models.RolePenulis || claims.Role == models.RoleKontributor {
 		input.Author = ""
 		input.IsFeatured, input.IsTrending = nil, nil
 	}
@@ -539,9 +552,13 @@ func UpdateNews(c *fiber.Ctx) error {
 		updates["author"] = strings.TrimSpace(input.Author)
 	}
 	if input.Status != "" {
-		status := newsStatus(input.Status)
+		status := statusFor(claims, input.Status)
 		updates["status"] = status
 		updates["is_published"] = status == "published"
+		// Dikirim ulang / diterbitkan: catatan penolakan sebelumnya tidak berlaku lagi
+		if status != "draft" {
+			updates["review_note"] = ""
+		}
 	}
 	if input.IsFeatured != nil {
 		updates["is_featured"] = *input.IsFeatured
@@ -565,6 +582,7 @@ func UpdateNews(c *fiber.Ctx) error {
 		"read_time": article.ReadTime, "image_url": article.ImageURL, "category": article.Category,
 		"category_slug": article.CategorySlug, "tags": article.Tags, "author": article.Author, "status": article.Status,
 		"is_published": article.IsPublished, "is_featured": article.IsFeatured, "is_trending": article.IsTrending,
+		"review_note": article.ReviewNote,
 	}
 	var changed []string
 	for key, value := range updates {
@@ -594,10 +612,15 @@ func UpdateNews(c *fiber.Ctx) error {
 	}
 
 	action := "ubah"
-	if published, ok := updates["is_published"].(bool); ok {
-		if published {
+	if status, ok := updates["status"].(string); ok {
+		switch {
+		case status == "published" && article.Status == "review":
+			action = "setujui"
+		case status == "published":
 			action = "terbitkan"
-		} else {
+		case status == "review":
+			action = "kirim"
+		case article.Status == "published":
 			action = "tarik"
 		}
 	}
@@ -613,8 +636,8 @@ func DeleteNews(c *fiber.Ctx) error {
 	if err := database.DB.First(&article, id).Error; err != nil {
 		return c.Status(404).JSON(fiber.Map{"success": false, "error": "Berita tidak ditemukan."})
 	}
-	if !canEditArticle(currentClaims(c), &article) {
-		return c.Status(403).JSON(fiber.Map{"success": false, "error": "Anda hanya dapat menghapus berita yang Anda tulis sendiri."})
+	if claims := currentClaims(c); !canEditArticle(claims, &article) {
+		return c.Status(403).JSON(fiber.Map{"success": false, "error": editDeniedMessage(claims, &article, "menghapus")})
 	}
 	if err := database.DB.Delete(&article).Error; err != nil {
 		return c.Status(500).JSON(fiber.Map{"success": false, "error": "Gagal menghapus berita."})
@@ -625,6 +648,54 @@ func DeleteNews(c *fiber.Ctx) error {
 	}
 	logActivity(c, "hapus", "berita", article.ID, article.Title, detail)
 	return c.JSON(fiber.Map{"success": true})
+}
+
+// ReviewNews — POST /api/news/:id/review (admin & editor)
+// Body: {"keputusan": "setujui" | "tolak", "catatan": "..."} untuk tulisan kontributor yang menunggu persetujuan.
+func ReviewNews(c *fiber.Ctx) error {
+	var article models.Article
+	if err := database.DB.First(&article, c.Params("id")).Error; err != nil {
+		return c.Status(404).JSON(fiber.Map{"success": false, "error": "Berita tidak ditemukan."})
+	}
+	if article.Status != "review" {
+		return c.Status(400).JSON(fiber.Map{"success": false, "error": "Berita ini tidak sedang menunggu persetujuan."})
+	}
+	var input struct {
+		Keputusan string `json:"keputusan"`
+		Catatan   string `json:"catatan"`
+	}
+	if err := c.BodyParser(&input); err != nil {
+		return c.Status(400).JSON(fiber.Map{"success": false, "error": "Format tidak valid."})
+	}
+	note := strings.TrimSpace(input.Catatan)
+	if len([]rune(note)) > 2000 {
+		return c.Status(400).JSON(fiber.Map{"success": false, "error": "Catatan maksimal 2000 karakter."})
+	}
+	claims := currentClaims(c)
+	updates := map[string]interface{}{"updated_by_id": claims.UserID, "updated_by_name": claims.Name}
+	var action, detail string
+	switch input.Keputusan {
+	case "setujui":
+		updates["status"], updates["is_published"], updates["review_note"] = "published", true, ""
+		action, detail = "setujui", "Disetujui dan diterbitkan"
+		if note != "" {
+			detail += ": " + note
+		}
+	case "tolak":
+		if len([]rune(note)) < 3 {
+			return c.Status(400).JSON(fiber.Map{"success": false, "error": "Tuliskan alasan/catatan perbaikan untuk kontributor."})
+		}
+		updates["status"], updates["is_published"], updates["review_note"] = "draft", false, note
+		action, detail = "tolak", note
+	default:
+		return c.Status(400).JSON(fiber.Map{"success": false, "error": "Keputusan harus setujui atau tolak."})
+	}
+	if err := database.DB.Model(&models.Article{}).Where("id = ?", article.ID).Updates(updates).Error; err != nil {
+		return c.Status(500).JSON(fiber.Map{"success": false, "error": "Gagal menyimpan keputusan."})
+	}
+	database.DB.First(&article, article.ID)
+	logActivity(c, action, "berita", article.ID, article.Title, detail)
+	return c.JSON(fiber.Map{"success": true, "data": article})
 }
 
 func generateSlug(title string) string {
