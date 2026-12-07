@@ -619,12 +619,16 @@ await call('DELETE', `/api/news/${kj.ID}`, { cookie: edt.cookie });
   const D3 = await mk(`Robotika ${tok} wakili provinsi`, `Siswa robotika ${tok} mewakili provinsi pada kompetisi robot mikrokontroler.`, `robotika, ${tok}`);
   for (let i = 0; i < 3; i++) await call('POST', `/api/news/${B.ID}/view?prev=${A.ID}`);
   // indeks kemiripan dibangun ulang di latar belakang (paling lama ±10 detik)
+  // tunggu sampai berita baru benar-benar masuk indeks (bukan hasil cadangan sekategori)
   let rel = [];
-  for (let t = 0; t < 60; t += 3) {
-    rel = (await call('GET', `/api/news/${D1.ID}/related?limit=8`)).data || [];
-    if (rel.some((a) => a.ID === D2.ID)) break;
-    await sleep(3000);
+  let source = '';
+  for (let t = 0; t < 60 && source !== 'isi'; t += 3) {
+    const res = await call('GET', `/api/news/${D1.ID}/related?limit=8`);
+    rel = res.data || [];
+    source = res.headers.get('x-recommend-source');
+    if (source !== 'isi') await sleep(3000);
   }
+  check('rekomendasi: berita baru masuk indeks dalam ±10 detik', source === 'isi', source);
   check('rekomendasi: berita baru langsung masuk indeks (mirip → terkait)', rel.slice(0, 3).some((a) => a.ID === D2.ID) && rel.slice(0, 3).some((a) => a.ID === D3.ID), rel.map((a) => a.title));
   r = await call('GET', `/api/news/${A.ID}/related?limit=8`);
   check('rekomendasi: "pembaca juga membaca" (sering dibaca berurutan → terkait)', r.data.slice(0, 3).some((a) => a.ID === B.ID), r.data.map((a) => a.title));

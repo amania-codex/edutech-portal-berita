@@ -119,8 +119,12 @@ func GetRelatedNews(c *fiber.Ctx) error {
 		return cands[id]
 	}
 	idx := currentIndex()
+	// Sumber rekomendasi (untuk pemeriksaan): "isi" = dari indeks kemiripan, "cadangan" = berita ini
+	// belum masuk indeks (baru terbit, indeks diperbarui ±10 detik) sehingga memakai berita sekategori
+	c.Set("X-Recommend-Source", "cadangan")
 	if idx != nil {
 		if v := idx.vecs[self.ID]; v != nil {
+			c.Set("X-Recommend-Source", "isi")
 			for doc, s := range idx.scoreVec(v) {
 				if doc != self.ID && s >= 0.05 {
 					get(doc).sim = s
