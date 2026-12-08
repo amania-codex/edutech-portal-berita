@@ -820,6 +820,7 @@ import DashboardLayout from '../../../layouts/DashboardLayout.astro';
 <script>
   import { api, clone, el, errorText, formatDate, getJSON, safeHref, sendJSON, setText } from '../../../lib/client';
   import { assetUrl } from '../../../lib/news';
+  import { askConfirm } from '../../../lib/confirm-modal';
 
   const modal = el('banner-modal');
   const form = el('banner-form') as HTMLFormElement;
@@ -939,8 +940,8 @@ import DashboardLayout from '../../../layouts/DashboardLayout.astro';
         toggle.textContent = b.is_active ? 'Nonaktifkan' : 'Aktifkan';
         toggle.classList.toggle('active', b.is_active);
         toggle.addEventListener('click', () => act(`/admin/banners/${b.id}/toggle`, 'PUT', 'Gagal memperbarui status poster.'));
-        node.querySelector('.btn-delete')!.addEventListener('click', () => {
-          if (confirm('Apakah Anda yakin ingin menghapus poster ini?')) act(`/admin/banners/${b.id}`, 'DELETE', 'Gagal menghapus poster.');
+        node.querySelector('.btn-delete')!.addEventListener('click', async () => {
+          if (await askConfirm({ title: 'Hapus poster ini?', subject: { name: b.title || 'Poster tanpa judul' }, message: 'Poster dihapus dari situs dan tidak bisa dikembalikan.', confirmText: 'Ya, Hapus Poster' })) act(`/admin/banners/${b.id}`, 'DELETE', 'Gagal menghapus poster.');
         });
         return node;
       }));

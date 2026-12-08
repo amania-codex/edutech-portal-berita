@@ -417,6 +417,7 @@ import UserLayout from '../../layouts/UserLayout.astro';
 <script>
   import { api, clone, createdAt, el, getJSON, relativeTime, rowId, setText, show, toast } from '../../lib/client';
   import { showError } from '../../lib/error-modal';
+  import { askConfirm } from '../../lib/confirm-modal';
 
   const list = el('notif-list') as HTMLElement;
   const tags: Record<string, string> = { system: 'Sistem', reply: 'Balasan Komentar', like: 'Suka Komentar' };
@@ -478,7 +479,7 @@ import UserLayout from '../../layouts/UserLayout.astro';
   });
 
   el('clear-all-notifs').addEventListener('click', async () => {
-    if (!confirm('Apakah Anda yakin ingin membersihkan semua pemberitahuan?')) return;
+    if (!(await askConfirm({ title: 'Bersihkan semua pemberitahuan?', message: 'Semua pemberitahuan di kotak masuk Anda dihapus.', confirmText: 'Ya, Bersihkan' }))) return;
     const res = await api('/user/notifications', { method: 'DELETE' }).catch(() => null);
     if (!res?.ok) return showError('Gagal membersihkan pemberitahuan.');
     items = [];

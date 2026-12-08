@@ -374,6 +374,7 @@ import UserLayout from '../../layouts/UserLayout.astro';
 <script>
   import { api, clone, el, getJSON, relativeTime, rowId, setText, show, toast } from '../../lib/client';
   import { showError } from '../../lib/error-modal';
+  import { askConfirm } from '../../lib/confirm-modal';
   import { FALLBACK_IMAGE, assetUrl } from '../../lib/news';
 
   let items: any[] = [];
@@ -392,7 +393,7 @@ import UserLayout from '../../layouts/UserLayout.astro';
       setText(node, '.history-title', h.news_title);
       setText(node, '.read-date', relativeTime(h.read_at));
       node.querySelector('.btn-delete-item')!.addEventListener('click', async () => {
-        if (!confirm('Hapus artikel ini dari riwayat baca?')) return;
+        if (!(await askConfirm({ title: 'Hapus dari riwayat?', subject: { name: h.news_title || 'Berita' }, message: 'Berita ini dihapus dari riwayat baca Anda.', confirmText: 'Ya, Hapus' }))) return;
         const res = await api(`/user/history/${rowId(h)}`, { method: 'DELETE' }).catch(() => null);
         if (!res?.ok) return showError('Gagal menghapus riwayat.');
         items = items.filter((x) => x !== h);
@@ -404,7 +405,7 @@ import UserLayout from '../../layouts/UserLayout.astro';
   }
 
   el('clear-all-btn').addEventListener('click', async () => {
-    if (!confirm('Apakah Anda yakin ingin menghapus seluruh riwayat bacaan Anda? Tindakan ini tidak dapat dibatalkan.')) return;
+    if (!(await askConfirm({ title: 'Hapus seluruh riwayat baca?', message: 'Semua riwayat bacaan Anda dihapus dan tidak bisa dikembalikan.', confirmText: 'Ya, Hapus Semua' }))) return;
     const res = await api('/user/history', { method: 'DELETE' }).catch(() => null);
     if (!res?.ok) return showError('Gagal membersihkan riwayat.');
     items = [];

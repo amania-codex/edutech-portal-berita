@@ -9,6 +9,8 @@
  * Kode baru cukup memanggil showError(pesan) atau window.showErrorModal(pesan).
  */
 
+import { askConfirm } from './confirm-modal';
+
 const ERROR_SELECTOR = '[id$="-error"], #error-msg, .msg-error, .alert-err, .alert-error, [data-error]';
 const HIDE_CLASS = 'em-promoted';
 
@@ -191,6 +193,8 @@ function wrapFetch() {
 declare global {
   interface Window {
     showErrorModal: typeof showError;
+    /** Konfirmasi lewat modal situs (pengganti confirm() bawaan browser) */
+    askConfirm: typeof askConfirm;
     __errorModalReady?: boolean;
   }
 }
@@ -198,6 +202,7 @@ declare global {
 if (typeof window !== 'undefined' && !window.__errorModalReady) {
   window.__errorModalReady = true;
   window.showErrorModal = showError;
+  window.askConfirm = askConfirm;
   window.alert = (message?: unknown) => showError(message);
   wrapFetch();
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watch);

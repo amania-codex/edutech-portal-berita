@@ -83,6 +83,7 @@ import '../../styles/admin.css';
 
 <script>
   import { api, el, errorText, getJSON, sendJSON } from '../../lib/client';
+  import { askConfirm } from '../../lib/confirm-modal';
 
   const modal = el('video-modal') as HTMLElement;
   const form = el('video-form') as HTMLFormElement;
@@ -126,7 +127,7 @@ import '../../styles/admin.css';
         edit.addEventListener('click', () => openModal(v));
         const del = document.createElement('button'); del.type = 'button'; del.className = 'btn btn-sm btn-danger v-delete'; del.textContent = 'Hapus';
         del.addEventListener('click', async () => {
-          if (!confirm(`Hapus video "${v.title}" dari situs?`)) return;
+          if (!(await askConfirm({ title: 'Hapus video ini?', subject: { name: v.title }, message: 'Video dihapus dari situs (video di YouTube tidak terpengaruh).', confirmText: 'Ya, Hapus Video' }))) return;
           const res = await api(`/admin/videos/${v.ID}`, { method: 'DELETE' }).catch(() => null);
           if (res?.ok) load(); else alert('Gagal menghapus video.');
         });

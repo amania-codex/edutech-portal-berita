@@ -388,6 +388,7 @@ import UserLayout from '../../layouts/UserLayout.astro';
 <script>
   import { clone, createdAt, el, formatDate, getJSON, sendJSON, setText, show, toast } from '../../lib/client';
   import { showError } from '../../lib/error-modal';
+  import { askConfirm } from '../../lib/confirm-modal';
   import { FALLBACK_IMAGE, assetUrl } from '../../lib/news';
 
   let items: any[] = [];
@@ -407,7 +408,7 @@ import UserLayout from '../../layouts/UserLayout.astro';
       setText(node, '.bookmark-title', b.news_title);
       setText(node, '.saved-date', formatDate(createdAt(b)));
       node.querySelector('.btn-remove-bm')!.addEventListener('click', async () => {
-        if (!confirm('Hapus berita ini dari koleksi disimpan?')) return;
+        if (!(await askConfirm({ title: 'Hapus dari koleksi?', subject: { name: b.news_title || 'Berita' }, message: 'Berita ini dihapus dari daftar yang Anda simpan.', confirmText: 'Ya, Hapus' }))) return;
         const res = await sendJSON('/user/bookmarks', 'POST', { news_id: b.news_id }).catch(() => null);
         if (!res?.ok) return showError('Gagal menghapus berita dari koleksi.');
         items = items.filter((x) => x !== b);

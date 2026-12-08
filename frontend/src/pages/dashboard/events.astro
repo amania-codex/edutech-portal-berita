@@ -124,6 +124,7 @@ import '../../styles/admin.css';
   import { api, el, errorText, getJSON, sendJSON } from '../../lib/client';
   import { assetUrl } from '../../lib/news';
   import { BACKEND_URL } from '../../lib/config';
+  import { askConfirm } from '../../lib/confirm-modal';
 
   const modal = el('event-modal') as HTMLElement;
   const form = el('event-form') as HTMLFormElement;
@@ -201,7 +202,7 @@ import '../../styles/admin.css';
       del.className = 'btn btn-sm btn-danger';
       del.textContent = 'Hapus';
       del.addEventListener('click', async () => {
-        if (!confirm(`Hapus rekening ${b.bankName} ${b.accountNumber}?`)) return;
+        if (!(await askConfirm({ title: 'Hapus rekening ini?', subject: { name: `${b.bankName} ${b.accountNumber}`, note: b.accountHolder || '' }, message: 'Rekening tidak lagi ditampilkan untuk pembayaran event.', confirmText: 'Ya, Hapus Rekening' }))) return;
         const res = await api(`/admin/bank-accounts/${b.ID}`, { method: 'DELETE' }).catch(() => null);
         if (res?.ok) loadBanks(); else alert('Gagal menghapus rekening.');
       });
@@ -275,7 +276,7 @@ import '../../styles/admin.css';
   const closeModal = () => modal.classList.remove('active');
 
   async function remove(e: any) {
-    if (!confirm(`Hapus event "${e.title}"? Data pendaftarnya ikut tersembunyi.`)) return;
+    if (!(await askConfirm({ title: 'Hapus event ini?', subject: { name: e.title }, message: 'Data pendaftarnya ikut tersembunyi.', confirmText: 'Ya, Hapus Event' }))) return;
     const res = await api(`/admin/events/${e.ID}`, { method: 'DELETE' }).catch(() => null);
     if (res?.ok) loadEvents(); else alert('Gagal menghapus event.');
   }

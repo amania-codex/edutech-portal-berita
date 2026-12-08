@@ -31,13 +31,21 @@ function check(name, ok, info) {
   console.log(`${ok ? '✓' : '✗'} ${name}`);
 }
 
-async function call(method, path, { body, cookie, form, headers = {}, redirect = 'follow' } = {}) {
+async function call(method, path, opts = {}, retried = 0) {
+  const { body, cookie, form, headers = {}, redirect = 'follow' } = opts;
   const res = await fetch(path.startsWith('http') ? path : BASE + path, {
     method,
     redirect,
     headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...(cookie ? { Cookie: cookie } : {}), ...headers },
     body: form || (body ? JSON.stringify(body) : undefined),
   });
+  // Batas masuk/daftar (20 per menit) bisa tersentuh karena uji ini membuat banyak akun:
+  // tunggu batasnya pulih lalu ulangi, supaya hasil uji tidak bergantung pada jumlah akun uji.
+  if (res.status === 429 && path.startsWith('/api/auth/') && retried < 2) {
+    console.log(`  (batas ${path} tercapai, menunggu 61 detik)`);
+    await new Promise((r) => setTimeout(r, 61000));
+    return call(method, path, opts, retried + 1);
+  }
   const text = await res.text();
   let data = null;
   try { data = JSON.parse(text); } catch { data = text; }

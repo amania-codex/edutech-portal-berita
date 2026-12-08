@@ -1828,7 +1828,7 @@ const saved = result.data?.status || status;
   document.getElementById('diff-close').addEventListener('click', closeDiff);
   document.getElementById('diff-cancel').addEventListener('click', closeDiff);
   document.getElementById('diff-restore').addEventListener('click', async () => {
-    if (!diffTarget || !confirm('Kembalikan isi berita ke versi ini? Isi sekarang tetap tersimpan sebagai versi tersendiri.')) return;
+    if (!diffTarget || !(await window.askConfirm({ title: 'Kembalikan ke versi ini?', message: 'Isi berita diganti dengan versi yang dipilih. Isi sekarang tetap tersimpan sebagai versi tersendiri.', confirmText: 'Ya, Kembalikan', danger: false }))) return;
     const btn = document.getElementById('diff-restore');
     btn.disabled = true;
     try {

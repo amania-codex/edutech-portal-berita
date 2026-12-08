@@ -34,12 +34,13 @@ let seq = 0;
 const pending = new Map();
 const jsErrors = [];
 let onLoad = null;
+const nativeDialogs = []; // dialog bawaan browser (alert/confirm) — seharusnya tidak pernah muncul
 ws.onmessage = ({ data }) => {
   const m = JSON.parse(data);
   if (m.id) { pending.get(m.id)?.(m); pending.delete(m.id); return; }
   if (m.method === 'Runtime.exceptionThrown') jsErrors.push(m.params.exceptionDetails.exception?.description?.split('\n')[0] || m.params.exceptionDetails.text);
   if (m.method === 'Page.loadEventFired') onLoad?.();
-  if (m.method === 'Page.javascriptDialogOpening') send('Page.handleJavaScriptDialog', { accept: true });
+  if (m.method === 'Page.javascriptDialogOpening') { if (m.params.type !== 'beforeunload') nativeDialogs.push(`${m.params.type}: ${m.params.message}`); send('Page.handleJavaScriptDialog', { accept: true }); }
 };
 const send = (method, params = {}) => new Promise((r) => { const id = ++seq; pending.set(id, r); ws.send(JSON.stringify({ id, method, params })); });
 async function ev(expression) {
@@ -107,6 +108,11 @@ function check(name, ok, info) {
 
 await send('Page.enable');
 await send('Runtime.enable');
+// Konfirmasi hapus memakai modal situs (bukan confirm() browser): setujui otomatis seperti dialog di atas.
+// Modalnya sendiri diuji terpisah di bawah ("konfirmasi: ...").
+await send('Page.addScriptToEvaluateOnNewDocument', {
+  source: `new MutationObserver(() => { if (window.__keepConfirm) return; const ok = document.querySelector('[data-confirm-modal] .cm-ok'); if (ok) ok.click(); }).observe(document, { childList: true, subtree: true });`,
+});
 await send('DOM.enable');
 await send('Emulation.setDeviceMetricsOverride', { width: 1300, height: 950, deviceScaleFactor: 1, mobile: false });
 
@@ -197,7 +203,14 @@ try {
   await fill('#cat-slug', `kategori-ganti-${run}`);
   await submit('#category-form');
   check('kategori: ubah', await until(`[...document.querySelectorAll('.category-name')].some((e) => e.textContent === ${js(`Kategori Ganti ${run}`)})`));
-  await ev(`[...document.querySelectorAll('#cat-rows tr')].find((r) => r.textContent.includes(${js(`Kategori Ganti ${run}`)})).querySelector('.btn-delete').click()`);
+  // konfirmasi hapus: modal situs, bukan dialog browser; Batal tidak menghapus
+  const catRow = `[...document.querySelectorAll('#cat-rows tr')].find((r) => r.textContent.includes(${js(`Kategori Ganti ${run}`)}))`;
+  await ev(`window.__keepConfirm = true; ${catRow}.querySelector('.btn-delete').click()`);
+  check('konfirmasi: modal situs tampil (bukan dialog browser)', await until(`!!document.querySelector('[data-confirm-modal] .cm-ok')`) && nativeDialogs.length === 0, nativeDialogs);
+  check('konfirmasi: menyebut nama yang dihapus', (await text('[data-confirm-modal] .cm-subject')).includes(`Kategori Ganti ${run}`));
+  await click('[data-confirm-modal] .cm-cancel');
+  check('konfirmasi: Batal → modal tertutup, kategori tetap ada', await until(`!document.querySelector('[data-confirm-modal]')`) && (await ev(`!!${catRow}`)) === true);
+  await ev(`window.__keepConfirm = false; ${catRow}.querySelector('.btn-delete').click()`);
   check('kategori: hapus', await until(`![...document.querySelectorAll('.category-name')].some((e) => e.textContent.includes(${js(run)}))`));
 
   // --- poster
@@ -569,6 +582,7 @@ try {
 }
 
 check('tanpa error JavaScript di halaman', jsErrors.length === 0, jsErrors.slice(0, 5));
+check('tanpa dialog bawaan browser (konfirmasi & pesan memakai modal situs)', nativeDialogs.length === 0, nativeDialogs.slice(0, 5));
 ws.close();
 chrome.kill();
 console.log(`\nFORM LULUS ${pass}, GAGAL ${failures.length}`);

@@ -56,6 +56,7 @@ import '../../styles/admin.css';
 
 <script>
   import { api, el, errorText, getJSON, sendJSON } from '../../lib/client';
+  import { askConfirm } from '../../lib/confirm-modal';
 
   const modal = el('page-modal') as HTMLElement;
   const form = el('page-form') as HTMLFormElement;
@@ -79,7 +80,7 @@ import '../../styles/admin.css';
         edit.addEventListener('click', () => openModal(p));
         const del = document.createElement('button'); del.type = 'button'; del.className = 'btn btn-sm btn-danger pg-delete'; del.textContent = 'Hapus';
         del.addEventListener('click', async () => {
-          if (!confirm(`Hapus halaman "${p.title}"?`)) return;
+          if (!(await askConfirm({ title: 'Hapus halaman ini?', subject: { name: p.title, note: p.slug ? `/halaman/${p.slug}` : '' }, message: 'Halaman tidak lagi bisa dibuka pengunjung.', confirmText: 'Ya, Hapus Halaman' }))) return;
           const res = await api(`/admin/pages/${p.ID}`, { method: 'DELETE' }).catch(() => null);
           if (res?.ok) load(); else alert('Gagal menghapus halaman.');
         });
