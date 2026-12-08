@@ -8,17 +8,17 @@ export interface Props {
 }
 
 const { title = 'Dashboard', activeMenu = '', roles = ['admin'] } = Astro.props;
+import '../styles/dashboard.css';
 ---
 
 <!doctype html>
 <html lang="id">
   <head>
-    <script>
-      // Apply theme immediately to prevent FOUC
-      const theme = localStorage.getItem('edutech-theme');
-      if (theme === 'light') {
-        document.documentElement.classList.add('light');
-      }
+    <script is:inline>
+      // Tema sama dengan situs (kunci "theme"); dipasang sebelum halaman tampil agar tidak berkedip
+      try {
+        if (localStorage.getItem('theme') === 'dark') document.documentElement.classList.add('dark');
+      } catch {}
     </script>
     <meta charset="utf-8" />
     <meta name="robots" content="noindex, nofollow" />
@@ -27,7 +27,7 @@ const { title = 'Dashboard', activeMenu = '', roles = ['admin'] } = Astro.props;
     <title>{title} — EduTech Dashboard</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="/styles/global.css" />
   </head>
   <body class="dashboard-body" data-page-roles={roles.join(" ")}>
@@ -45,36 +45,24 @@ const { title = 'Dashboard', activeMenu = '', roles = ['admin'] } = Astro.props;
         <button class="sidebar-close" id="sidebar-close" aria-label="Close sidebar">✕</button>
       </div>
 
-      <!-- User Info -->
-      <div class="sidebar-user">
-        <div class="sidebar-avatar" id="sidebarAvatar">?</div>
-        <div class="sidebar-user-info">
-          <p class="sidebar-user-name" id="sidebarName">Memuat...</p>
-          <span class="sidebar-role-badge" id="sidebarRole">—</span>
-        </div>
-      </div>
-
       <nav class="sidebar-nav">
-        <div class="nav-section">
-          <p class="nav-section-title">Menu Utama</p>
-          <a href="/dashboard" class={`sidebar-link ${activeMenu === 'dashboard' ? 'active' : ''}`}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
-            Ringkasan
-          </a>
-        </div>
-
-        <div class="nav-section">
+        <div class="nav-section nav-section-action">
           <p class="nav-section-title">Aksi Cepat</p>
           <a href="/dashboard/news/create" class={`sidebar-link sidebar-link-action ${activeMenu === 'create-news' ? 'active' : ''}`}>
-            <div class="action-icon-wrap">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-            </div>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
             <span>Tulis Berita</span>
           </a>
         </div>
 
         <div class="nav-section">
-          <p class="nav-section-title">Manajemen Konten</p>
+          <a href="/dashboard" class={`sidebar-link ${activeMenu === 'dashboard' ? 'active' : ''}`}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+            Ringkasan
+          </a>
+        </div>
+
+        <div class="nav-section">
+          <p class="nav-section-title">Konten</p>
           <a href="/dashboard/news" class={`sidebar-link ${activeMenu === 'news' ? 'active' : ''}`}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
             Kelola Berita
@@ -102,7 +90,7 @@ const { title = 'Dashboard', activeMenu = '', roles = ['admin'] } = Astro.props;
         </div>
 
         <div class="nav-section">
-          <p class="nav-section-title">Tim Redaksi</p>
+          <p class="nav-section-title">Redaksi</p>
           <a href="/dashboard/users" data-roles="admin" hidden class={`sidebar-link ${activeMenu === 'users' ? 'active' : ''}`}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
             Akun Redaksi
@@ -137,17 +125,25 @@ const { title = 'Dashboard', activeMenu = '', roles = ['admin'] } = Astro.props;
           </a>
         </div>
 
-        <div class="nav-section nav-bottom">
-          <a href="/" class="sidebar-link">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
-            Beranda Portal
-          </a>
-          <button class="sidebar-link sidebar-logout" id="logout-btn">
+      </nav>
+
+      <!-- Akun -->
+      <div class="sidebar-foot">
+        <a href="/" class="sidebar-link">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+          Lihat Portal
+        </a>
+        <div class="sidebar-user">
+          <div class="sidebar-avatar" id="sidebarAvatar">?</div>
+          <div class="sidebar-user-info">
+            <p class="sidebar-user-name" id="sidebarName">Memuat...</p>
+            <span class="sidebar-role-badge" id="sidebarRole">—</span>
+          </div>
+          <button class="sidebar-logout" id="logout-btn" title="Keluar" aria-label="Keluar">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-            Keluar
           </button>
         </div>
-      </nav>
+      </div>
     </aside>
 
     <!-- Overlay -->
@@ -163,12 +159,12 @@ const { title = 'Dashboard', activeMenu = '', roles = ['admin'] } = Astro.props;
           </svg>
         </button>
         <h1 class="header-title">{title}</h1>
-        <div class="header-actions">
-          <button id="theme-toggle" class="header-action-btn" title="Ganti Mode">
+        <div class="dh-actions">
+          <button id="theme-toggle" class="header-action-btn" title="Mode terang/gelap" aria-label="Mode terang/gelap">
             <svg class="sun-icon" style="display:none;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
             <svg class="moon-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
           </button>
-          <a href="/" class="header-action-btn" title="Lihat Portal">
+          <a href="/" class="header-action-btn" title="Lihat portal" aria-label="Lihat portal">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
           </a>
           <div class="header-avatar" id="headerAvatar" title="">?</div>
@@ -181,266 +177,6 @@ const { title = 'Dashboard', activeMenu = '', roles = ['admin'] } = Astro.props;
     </div>
   </body>
 </html>
-
-<style is:global>
-  /* Elemen khusus peran (halaman memakai class ini) */
-  body:not([data-role="admin"]) .admin-only,
-  body:not([data-role="admin"]):not([data-role="editor"]) .editor-only {
-    display: none !important;
-  }
-
-  .dashboard-body {
-    margin: 0;
-    display: flex;
-    min-height: 100vh;
-    background: var(--color-bg-primary);
-    font-family: var(--font-sans);
-  }
-
-  /* === SIDEBAR === */
-  .sidebar {
-    width: 260px;
-    background: var(--color-bg-secondary);
-    border-right: 1px solid var(--color-border);
-    display: flex;
-    flex-direction: column;
-    position: fixed;
-    top: 0;
-    left: 0;
-    height: 100vh;
-    min-height: 100vh;
-    z-index: 200;
-    transition: transform 0.3s ease;
-    overflow-y: auto;
-    scrollbar-width: none;
-    -ms-overflow-style: none;
-  }
-  .sidebar::-webkit-scrollbar {
-    display: none;
-  }
-
-  .sidebar-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 20px 20px 16px;
-    border-bottom: 1px solid var(--color-border);
-  }
-
-  .sidebar-logo {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    text-decoration: none;
-  }
-
-  .sidebar-logo-icon {
-    width: 36px; height: 36px;
-    background: var(--color-accent);
-    border-radius: 10px;
-    display: flex; align-items: center; justify-content: center;
-    flex-shrink: 0;
-  }
-
-  .sidebar-brand {
-    font-size: 18px; font-weight: 800;
-    color: var(--color-text-primary);
-    letter-spacing: -0.3px;
-  }
-  .sidebar-accent { color: var(--color-accent); }
-
-  .sidebar-close {
-    display: none;
-    background: none; border: none;
-    color: var(--color-text-muted); cursor: pointer;
-    font-size: 18px; padding: 4px;
-  }
-
-  .sidebar-user {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 16px 20px;
-    border-bottom: 1px solid var(--color-border);
-  }
-
-  .sidebar-avatar {
-    width: 40px; height: 40px;
-    background: linear-gradient(135deg, var(--color-accent), #c1121f);
-    border-radius: 50%;
-    display: flex; align-items: center; justify-content: center;
-    font-size: 16px; font-weight: 800; color: white;
-    flex-shrink: 0;
-  }
-
-  .sidebar-user-name {
-    font-size: 14px; font-weight: 600;
-    color: var(--color-text-primary);
-    margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  }
-
-  .sidebar-role-badge {
-    font-size: 11px; font-weight: 700;
-    background: rgba(230,57,70,0.15); color: var(--color-accent);
-    padding: 2px 8px; border-radius: 20px;
-    display: inline-block; margin-top: 2px;
-  }
-
-  .sidebar-nav { flex: 1; padding: 12px 12px 20px; display: flex; flex-direction: column; }
-
-  .nav-section { margin-bottom: 8px; }
-
-  .nav-section-title {
-    font-size: 10px; font-weight: 700; letter-spacing: 0.08em;
-    color: var(--color-text-muted); text-transform: uppercase;
-    padding: 8px 10px 4px; margin: 0;
-  }
-
-  .sidebar-link[hidden],
-  .nav-section[hidden] {
-    display: none !important;
-  }
-
-  .sidebar-link {
-    display: flex; align-items: center; gap: 10px;
-    padding: 9px 12px; border-radius: 8px;
-    font-size: 13.5px; font-weight: 500;
-    color: var(--color-text-secondary);
-    transition: all 0.15s; cursor: pointer;
-    border: none; background: none; width: 100%;
-    text-decoration: none; text-align: left; font-family: var(--font-sans);
-  }
-
-  .sidebar-link svg { width: 16px; height: 16px; flex-shrink: 0; opacity: 0.7; }
-  .sidebar-link:hover { background: var(--color-surface); color: var(--color-text-primary); }
-  .sidebar-link:hover svg { opacity: 1; }
-  .sidebar-link.active { background: rgba(230,57,70,0.12); color: var(--color-accent); font-weight: 600; }
-  .sidebar-link.active svg { opacity: 1; color: var(--color-accent); }
-
-  .sidebar-link-action {
-    background: rgba(230, 57, 70, 0.08);
-    color: var(--color-accent);
-    font-weight: 600;
-    border: 1px dashed rgba(230, 57, 70, 0.35);
-  }
-  .sidebar-link-action:hover {
-    background: var(--color-accent);
-    color: white;
-  }
-  .action-icon-wrap {
-    width: 22px;
-    height: 22px;
-    background: var(--color-accent);
-    border-radius: 6px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-  }
-  .action-icon-wrap svg {
-    width: 14px;
-    height: 14px;
-    stroke: white !important;
-    opacity: 1 !important;
-  }
-  .sidebar-link-action:hover .action-icon-wrap {
-    background: white;
-  }
-  .sidebar-link-action:hover .action-icon-wrap svg {
-    stroke: var(--color-accent) !important;
-  }
-
-  .nav-bottom { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--color-border); }
-
-  .sidebar-logout { color: var(--color-text-muted); }
-  .sidebar-logout:hover { background: rgba(239,68,68,0.1); color: #ef4444; }
-
-  /* === MAIN === */
-  .dashboard-main {
-    flex: 1;
-    min-width: 0;
-    margin-left: 260px;
-    display: flex;
-    flex-direction: column;
-    min-height: 100vh;
-  }
-
-  .dashboard-header {
-    position: sticky; top: 0; z-index: 100;
-    background: var(--color-bg-secondary);
-    border-bottom: 1px solid var(--color-border);
-    display: flex; align-items: center; gap: 16px;
-    padding: 0 24px; height: 60px;
-    box-shadow: 0 1px 0 var(--color-border);
-  }
-
-  .header-menu-btn {
-    display: none; background: none; border: none;
-    color: var(--color-text-secondary); cursor: pointer;
-    width: 34px; height: 34px; border-radius: 8px;
-    align-items: center; justify-content: center;
-    transition: background 0.15s;
-  }
-  .header-menu-btn svg { width: 18px; height: 18px; }
-  .header-menu-btn:hover { background: var(--color-surface); }
-
-  .header-title {
-    font-size: 15px; font-weight: 600;
-    color: var(--color-text-primary); margin: 0; flex: 1;
-  }
-
-  .header-actions { display: flex; align-items: center; gap: 8px; }
-
-  .header-action-btn {
-    display: flex; align-items: center; justify-content: center;
-    width: 32px; height: 32px; border-radius: 8px;
-    color: var(--color-text-muted); transition: all 0.15s; background: none; border: none; cursor: pointer;
-  }
-  .header-action-btn svg { width: 16px; height: 16px; }
-  .header-action-btn:hover { background: var(--color-surface); color: var(--color-text-primary); }
-
-  :global(html.light) .moon-icon { display: none; }
-  :global(html.light) .sun-icon { display: block !important; }
-
-  .header-avatar {
-    width: 32px; height: 32px;
-    background: linear-gradient(135deg, var(--color-accent), #c1121f);
-    border-radius: 50%; display: flex; align-items: center; justify-content: center;
-    font-size: 13px; font-weight: 800; color: white; cursor: pointer;
-  }
-
-  .dashboard-content { flex: 1; padding: 24px; }
-
-  /* Overlay */
-  .sidebar-overlay {
-    display: none; position: fixed; inset: 0;
-    background: rgba(0,0,0,0.5); z-index: 150;
-  }
-
-  /* Responsive */
-  @media (max-width: 1024px) {
-    .sidebar { transform: translateX(-100%); }
-    .sidebar.open { transform: translateX(0); }
-    .sidebar-close { display: flex; }
-    .sidebar-overlay.open { display: block; }
-    .dashboard-main { margin-left: 0; }
-    .header-menu-btn { display: flex; }
-  }
-
-  /* Dashboard Card Styles */
-  .dash-card {
-    background: var(--color-bg-card);
-    border: 1px solid var(--color-border);
-    border-radius: 12px;
-    padding: 20px;
-  }
-
-  .dash-card-title {
-    font-size: 13px; font-weight: 700; letter-spacing: 0.05em;
-    text-transform: uppercase; color: var(--color-text-muted);
-    margin: 0 0 16px;
-  }
-</style>
 
 <script>
   // Semua pesan galat tampil sebagai modal di tengah layar
@@ -518,13 +254,9 @@ const { title = 'Dashboard', activeMenu = '', roles = ['admin'] } = Astro.props;
     });
   }
 
-  // Theme Toggle
-  const themeToggle = document.getElementById('theme-toggle');
-  if (themeToggle) {
-    themeToggle.addEventListener('click', () => {
-      document.documentElement.classList.toggle('light');
-      const isLight = document.documentElement.classList.contains('light');
-      localStorage.setItem('edutech-theme', isLight ? 'light' : 'dark');
-    });
-  }
+  // Mode terang/gelap (disimpan bersama situs)
+  document.getElementById('theme-toggle')?.addEventListener('click', () => {
+    const dark = document.documentElement.classList.toggle('dark');
+    try { localStorage.setItem('theme', dark ? 'dark' : 'light'); } catch {}
+  });
 </script>

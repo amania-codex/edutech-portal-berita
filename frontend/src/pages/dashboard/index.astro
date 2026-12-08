@@ -4,133 +4,98 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
 
 <DashboardLayout title="Dashboard" activeMenu="dashboard" roles={["admin", "editor", "penulis", "kontributor"]}>
   <div class="dash-overview">
-    <!-- Welcome Banner -->
-    <div class="welcome-banner">
-      <div class="welcome-text">
-        <h2>Selamat datang, <span class="welcome-name" id="welcome-name">Admin</span> 👋</h2>
-        <p id="welcome-sub">Panel redaksi — tulis dan kelola berita portal.</p>
+    <header class="ov-head">
+      <div>
+        <h2 class="ov-title">Selamat datang, <span id="welcome-name">Admin</span></h2>
+        <p class="ov-sub" id="welcome-sub">Panel redaksi — tulis dan kelola berita portal.</p>
       </div>
-      <a href="/dashboard/news/create" class="btn-create-news">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-          Tulis Berita
-        </a>
-    </div>
+      <a href="/dashboard/news/create" class="ov-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        Tulis Berita
+      </a>
+    </header>
 
     <a class="review-alert editor-only" id="review-alert" href="/dashboard/news?status=review" hidden>
-      <b id="review-count">0</b> berita kontributor menunggu persetujuan Anda →
+      <span class="ra-dot"></span>
+      <span><b id="review-count">0</b> berita kontributor menunggu persetujuan Anda</span>
+      <span class="ra-go">Tinjau →</span>
     </a>
 
-    <!-- Stats Grid (4 Columns) -->
-    <div class="stats-grid">
-      <div class="stat-card stat-blue">
-        <div class="stat-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-        </div>
-        <div class="stat-info">
-          <p class="stat-value" id="total-news">0</p>
-          <p class="stat-label">Total Berita</p>
-        </div>
-        <div class="stat-sub">
-          <span class="sub-green"><b id="published-news">0</b> Terbit</span>
-          <span class="sub-gray">·</span>
-          <span class="sub-orange"><b id="draft-news">0</b> Draft</span>
-        </div>
+    <section class="stats-grid">
+      <div class="stat-card">
+        <p class="stat-label">Total berita</p>
+        <p class="stat-value" id="total-news">0</p>
+        <p class="stat-sub"><b id="published-news">0</b> terbit · <b id="draft-news">0</b> draf</p>
       </div>
-
-      <div class="stat-card stat-purple">
-        <div class="stat-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-        </div>
-        <div class="stat-info">
-          <p class="stat-value" id="total-views">0</p>
-          <p class="stat-label">Total Tayangan</p>
-        </div>
-        <div class="stat-sub">
-          <span class="sub-purple">👁 Akumulasi Pembaca</span>
-        </div>
+      <div class="stat-card">
+        <p class="stat-label">Total tayangan</p>
+        <p class="stat-value" id="total-views">0</p>
+        <p class="stat-sub">Akumulasi pembaca</p>
       </div>
-
-      <div class="stat-card stat-green">
-        <div class="stat-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-        </div>
-        <div class="stat-info">
-          <p class="stat-value" data-n="total">0</p>
-          <p class="stat-label">Total Komentar</p>
-        </div>
-        <div class="stat-sub">
-          <span class="sub-green" id="flag-clean">✓ Bersih</span>
-          <span class="sub-red" id="flag-some" style="display:none">⚠ <b data-n="flagged">0</b> Ditandai</span>
-        </div>
+      <div class="stat-card">
+        <p class="stat-label">Komentar</p>
+        <p class="stat-value" data-n="total">0</p>
+        <p class="stat-sub">
+          <span id="flag-clean">Tidak ada yang ditandai</span>
+          <span class="sub-warn" id="flag-some" style="display:none"><b data-n="flagged">0</b> ditandai</span>
+        </p>
       </div>
-
-      <div class="stat-card stat-orange">
-        <div class="stat-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
-        </div>
-        <div class="stat-info">
-          <p class="stat-value" data-n="positive">0</p>
-          <p class="stat-label">Komentar Positif</p>
-        </div>
-        <div class="stat-sub">
-          <span class="sub-red"><b data-n="negative">0</b> Neg</span>
-          <span class="sub-gray">·</span>
-          <span class="sub-gray"><b data-n="neutral">0</b> Net</span>
-        </div>
+      <div class="stat-card">
+        <p class="stat-label">Komentar positif</p>
+        <p class="stat-value" data-n="positive">0</p>
+        <p class="stat-sub"><b data-n="negative">0</b> negatif · <b data-n="neutral">0</b> netral</p>
       </div>
-    </div>
+    </section>
 
     <div class="dash-lower">
-      <!-- Recent News -->
-      <div class="dash-card recent-news-card">
+      <section class="dash-card recent-news-card">
         <div class="card-head">
-          <h3 class="dash-card-title">Berita Terbaru</h3>
-          <a href="/dashboard/news" class="card-link">Lihat Semua →</a>
+          <h3 class="dash-card-title">Berita terbaru</h3>
+          <a href="/dashboard/news" class="card-link">Lihat semua</a>
         </div>
         <div class="recent-news-list" id="recent-news">
           <p class="empty-state">Memuat berita...</p>
         </div>
-      </div>
+      </section>
 
-      <!-- Sentiment Chart -->
-        <div class="dash-card sentiment-card">
-          <h3 class="dash-card-title">Sentimen Komentar</h3>
-          <div class="sentiment-chart">
-            <div class="sentiment-donut" id="donut" style="background: conic-gradient(#94a3b8 0deg 360deg);">
-              <div class="donut-center">
-                <span class="donut-number" data-n="total">0</span>
-                <span class="donut-label">Total</span>
-              </div>
+      <section class="dash-card sentiment-card">
+        <h3 class="dash-card-title">Sentimen komentar</h3>
+        <div class="sentiment-chart">
+          <div class="sentiment-donut" id="donut" style="background: conic-gradient(var(--color-border-light) 0deg 360deg);">
+            <div class="donut-center">
+              <span class="donut-number" data-n="total">0</span>
+              <span class="donut-label">komentar</span>
             </div>
-            <div class="sentiment-legend">
-              <div class="legend-item">
-                <span class="legend-dot dot-positive"></span>
-                <span class="legend-name">Positif</span>
-                <span class="legend-count" data-n="positive">0</span>
-                <span class="legend-pct" data-pct="positive">0%</span>
-              </div>
-              <div class="legend-item">
-                <span class="legend-dot dot-neutral"></span>
-                <span class="legend-name">Netral</span>
-                <span class="legend-count" data-n="neutral">0</span>
-                <span class="legend-pct" data-pct="neutral">0%</span>
-              </div>
-              <div class="legend-item">
-                <span class="legend-dot dot-negative"></span>
-                <span class="legend-name">Negatif</span>
-                <span class="legend-count" data-n="negative">0</span>
-                <span class="legend-pct" data-pct="negative">0%</span>
-              </div>
+          </div>
+          <div class="sentiment-legend">
+            <div class="legend-item">
+              <span class="legend-dot dot-positive"></span>
+              <span class="legend-name">Positif</span>
+              <span class="legend-count" data-n="positive">0</span>
+              <span class="legend-pct" data-pct="positive">0%</span>
             </div>
-            <p class="sentiment-status-note" id="no-comments" style="display:none">Belum ada komentar pada berita.</p>
-            <p class="sentiment-status-note note-neutral" id="all-neutral" style="display:none">ℹ Respon pembaca 100% netral</p>
+            <div class="legend-item">
+              <span class="legend-dot dot-neutral"></span>
+              <span class="legend-name">Netral</span>
+              <span class="legend-count" data-n="neutral">0</span>
+              <span class="legend-pct" data-pct="neutral">0%</span>
+            </div>
+            <div class="legend-item">
+              <span class="legend-dot dot-negative"></span>
+              <span class="legend-name">Negatif</span>
+              <span class="legend-count" data-n="negative">0</span>
+              <span class="legend-pct" data-pct="negative">0%</span>
+            </div>
           </div>
-          <a href="/dashboard/comments" class="btn-analysis admin-only">Lihat Analisis Lengkap →</a>
-          <div class="newsletter-box admin-only">
-            <span>Pelanggan newsletter: <b id="subscribers">0</b></span>
-            <button type="button" id="download-subscribers">Unduh CSV</button>
-          </div>
+          <p class="sentiment-status-note" id="no-comments" style="display:none">Belum ada komentar pada berita.</p>
+          <p class="sentiment-status-note" id="all-neutral" style="display:none">Respon pembaca 100% netral.</p>
         </div>
+        <a href="/dashboard/comments" class="btn-analysis admin-only">Lihat analisis lengkap →</a>
+        <div class="newsletter-box admin-only">
+          <span>Pelanggan newsletter <b id="subscribers">0</b></span>
+          <button type="button" id="download-subscribers">Unduh CSV</button>
+        </div>
+      </section>
     </div>
   </div>
 
@@ -145,133 +110,102 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
           <span class="rn-views"></span>
         </div>
       </div>
-      <a class="rn-edit-btn" title="Edit">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-                  </a>
+      <a class="rn-edit-btn" title="Ubah" aria-label="Ubah">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+      </a>
     </div>
   </template>
 </DashboardLayout>
 
 <style>
-  .dash-overview { display: flex; flex-direction: column; gap: 24px; }
+  .dash-overview { display: flex; flex-direction: column; gap: 20px; }
 
-  .welcome-banner {
-    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px;
-    background: linear-gradient(135deg, var(--color-accent) 0%, #c1121f 100%);
-    border-radius: 16px; padding: 24px 28px; color: white;
-  }
-  .welcome-text h2 { margin: 0 0 4px; font-size: 20px; font-weight: 700; }
-  .welcome-text p { margin: 0; font-size: 13.5px; opacity: 0.85; }
-  .welcome-name { font-weight: 800; }
+  .ov-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .ov-title { margin: 0 0 4px; font-size: 22px; font-weight: 650; letter-spacing: -0.3px; color: var(--color-text-primary); }
+  .ov-sub { margin: 0; font-size: 13.5px; color: var(--color-text-muted); }
+  .ov-btn { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 14px; border-radius: 8px; background: var(--color-accent); color: #fff; font-size: 13.5px; font-weight: 600; text-decoration: none; white-space: nowrap; transition: background 0.12s; }
+  .ov-btn svg { width: 15px; height: 15px; }
+  .ov-btn:hover { background: var(--color-accent-hover); }
+  /* di layar lebar tombol yang sama sudah ada di sidebar */
+  @media (min-width: 1025px) { .ov-btn { display: none; } }
 
-  .btn-create-news {
-    display: flex; align-items: center; gap: 8px;
-    background: rgba(255,255,255,0.2); color: white;
-    padding: 10px 18px; border-radius: 10px;
-    font-size: 13.5px; font-weight: 700; text-decoration: none;
-    border: 1px solid rgba(255,255,255,0.3); transition: all 0.15s; white-space: nowrap;
-  }
-  .btn-create-news svg { width: 16px; height: 16px; }
-  .btn-create-news:hover { background: rgba(255,255,255,0.3); transform: translateY(-1px); }
-
-  .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
-
-  .stat-card {
-    background: var(--color-bg-card); border: 1px solid var(--color-border);
-    border-radius: 12px; padding: 20px;
-    display: flex; flex-direction: column; justify-content: space-between;
-    min-height: 140px; box-sizing: border-box;
-    position: relative; overflow: hidden; transition: transform 0.15s;
-  }
-  .stat-card:hover { transform: translateY(-2px); }
-  .stat-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; }
-  .stat-blue::before { background: #3b82f6; }
-  .stat-purple::before { background: #8b5cf6; }
-  .stat-green::before { background: #22c55e; }
-  .stat-orange::before { background: #f97316; }
-
-  .stat-icon { width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; }
-  .stat-blue .stat-icon { background: rgba(59,130,246,0.1); color: #3b82f6; }
-  .stat-purple .stat-icon { background: rgba(139,92,246,0.1); color: #8b5cf6; }
-  .stat-green .stat-icon { background: rgba(34,197,94,0.1); color: #22c55e; }
-  .stat-orange .stat-icon { background: rgba(249,115,22,0.1); color: #f97316; }
-  .stat-icon svg { width: 20px; height: 20px; }
-
-  .stat-value { font-size: 28px; font-weight: 800; color: var(--color-text-primary); margin: 0; line-height: 1; }
-  .stat-label { font-size: 12px; font-weight: 600; color: var(--color-text-muted); margin: 2px 0 0; }
-  .stat-sub { display: flex; align-items: center; gap: 6px; font-size: 11.5px; }
-  .sub-green { color: #22c55e; font-weight: 600; }
-  .sub-purple { color: #8b5cf6; font-weight: 600; }
-  .sub-orange { color: #f97316; font-weight: 600; }
-  .sub-red { color: #ef4444; font-weight: 600; }
-  .sub-gray { color: var(--color-text-muted); }
-
-  .dash-lower { display: grid; grid-template-columns: 1fr 340px; gap: 20px; }
-  .dash-card { background: var(--color-bg-card); border: 1px solid var(--color-border); border-radius: 12px; padding: 20px; }
-  .dash-card-title { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-text-muted); margin: 0 0 16px; }
-  .card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
-  .card-head .dash-card-title { margin: 0; }
-  .card-link { font-size: 12px; font-weight: 600; color: var(--color-accent); }
-
-  .recent-news-list { display: flex; flex-direction: column; gap: 12px; }
-  .recent-news-item { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 8px; transition: background 0.15s; }
-  .recent-news-item:hover { background: var(--color-surface); }
-  .rn-img { width: 56px; height: 44px; border-radius: 6px; overflow: hidden; flex-shrink: 0; }
-  .rn-img img { width: 100%; height: 100%; object-fit: cover; }
-  .rn-img-placeholder { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; background: var(--color-surface); font-size: 18px; }
-  .rn-info { flex: 1; min-width: 0; }
-  .rn-title { font-size: 13px; font-weight: 600; color: var(--color-text-primary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-decoration: none; }
-  .rn-title:hover { color: var(--color-accent); }
-  .rn-meta { display: flex; align-items: center; gap: 8px; margin-top: 4px; flex-wrap: wrap; }
-  .rn-status { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 20px; }
-  .status-published { background: rgba(34,197,94,0.12); color: #22c55e; }
-  .status-draft { background: rgba(249,115,22,0.12); color: #f97316; }
-  .status-review { background: rgba(37,99,235,0.12); color: #2563eb; }
-  .status-scheduled { background: rgba(124,58,237,0.12); color: #7c3aed; }
-  .review-alert { display: block; margin-bottom: 18px; padding: 14px 18px; border-radius: 12px; background: rgba(37,99,235,0.1); border: 1px solid rgba(37,99,235,0.3); color: #1d4ed8; font-weight: 600; text-decoration: none; }
+  .review-alert { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-radius: var(--d-radius); background: var(--color-bg-card); border: 1px solid var(--color-border); color: var(--color-text-primary); font-size: 13.5px; text-decoration: none; }
   .review-alert[hidden] { display: none; }
-  .review-alert b { font-size: 18px; }
-  .rn-cat { font-size: 11px; color: var(--color-text-muted); }
-  .rn-views { font-size: 11px; color: var(--color-text-muted); }
-  .rn-edit-btn { display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 6px; color: var(--color-text-muted); transition: all 0.15s; flex-shrink: 0; }
-  .rn-edit-btn svg { width: 14px; height: 14px; }
-  .rn-edit-btn:hover { background: rgba(230,57,70,0.1); color: var(--color-accent); }
-  .empty-state { color: var(--color-text-muted); font-size: 13px; text-align: center; padding: 20px 0; }
+  .review-alert:hover { border-color: var(--color-border-light); background: var(--color-bg-hover); }
+  .ra-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--d-info); flex-shrink: 0; }
+  .ra-go { margin-left: auto; color: var(--color-text-muted); font-weight: 500; }
 
-  .sentiment-chart { display: flex; flex-direction: column; gap: 16px; }
-  .sentiment-donut { width: 120px; height: 120px; margin: 0 auto; border-radius: 50%; display: flex; align-items: center; justify-content: center; position: relative; }
-  .sentiment-donut::before { content: ''; position: absolute; width: 80px; height: 80px; background: var(--color-bg-card); border-radius: 50%; }
-  .donut-center { position: relative; z-index: 1; text-align: center; }
-  .donut-number { display: block; font-size: 20px; font-weight: 800; color: var(--color-text-primary); line-height: 1; }
-  .donut-label { font-size: 10px; color: var(--color-text-muted); font-weight: 600; }
-  .sentiment-legend { display: flex; flex-direction: column; gap: 10px; }
+  .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--color-border); border-radius: var(--d-radius); background: var(--color-bg-card); overflow: hidden; }
+  .stat-card { padding: 18px 20px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .stat-card + .stat-card { border-left: 1px solid var(--color-border); }
+  .stat-label { margin: 0; font-size: 13px; color: var(--color-text-muted); }
+  .stat-value { margin: 0; font-size: 26px; font-weight: 650; letter-spacing: -0.5px; line-height: 1.15; color: var(--color-text-primary); font-variant-numeric: tabular-nums; }
+  .stat-sub { margin: 0; font-size: 12.5px; color: var(--color-text-muted); }
+  .stat-sub b { font-weight: 600; color: var(--color-text-secondary); }
+  .stat-sub .sub-warn, .stat-sub .sub-warn b { color: var(--d-danger); }
+
+  .dash-lower { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; align-items: start; }
+  .card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .card-head .dash-card-title { margin: 0; }
+  .card-link { font-size: 13px; color: var(--color-text-muted); text-decoration: none; }
+  .card-link:hover { color: var(--color-text-primary); }
+
+  .recent-news-list { display: flex; flex-direction: column; }
+  .recent-news-item { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--color-border); }
+  .recent-news-item:first-child { border-top: none; }
+  .rn-img { width: 52px; height: 38px; border-radius: 6px; overflow: hidden; flex-shrink: 0; background: var(--color-surface); }
+  .rn-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .rn-info { flex: 1; min-width: 0; }
+  .rn-title { font-size: 13.5px; font-weight: 500; color: var(--color-text-primary); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-decoration: none; }
+  .rn-title:hover { text-decoration: underline; }
+  .rn-meta { display: flex; align-items: center; gap: 10px; margin-top: 3px; font-size: 12px; color: var(--color-text-muted); min-width: 0; }
+  .rn-cat { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rn-status { display: inline-flex; align-items: center; gap: 5px; font-weight: 500; white-space: nowrap; }
+  .rn-status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .status-published { color: var(--d-success); }
+  .status-draft { color: var(--color-text-muted); }
+  .status-review { color: var(--d-info); }
+  .status-scheduled { color: var(--d-violet); }
+  .rn-views { white-space: nowrap; }
+  .rn-edit-btn { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 7px; color: var(--color-text-muted); flex-shrink: 0; transition: background 0.12s, color 0.12s; }
+  .rn-edit-btn svg { width: 14px; height: 14px; }
+  .rn-edit-btn:hover { background: var(--color-surface); color: var(--color-text-primary); }
+  .empty-state { color: var(--color-text-muted); font-size: 13px; text-align: center; padding: 24px 0; }
+
+  .sentiment-chart { display: flex; flex-direction: column; gap: 18px; }
+  .sentiment-donut { width: 128px; height: 128px; margin: 4px auto 0; border-radius: 50%; display: grid; place-items: center; position: relative; }
+  .sentiment-donut::before { content: ''; position: absolute; inset: 12px; background: var(--color-bg-card); border-radius: 50%; }
+  .donut-center { position: relative; text-align: center; }
+  .donut-number { display: block; font-size: 22px; font-weight: 650; color: var(--color-text-primary); line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .donut-label { font-size: 11.5px; color: var(--color-text-muted); }
+  .sentiment-legend { display: flex; flex-direction: column; gap: 8px; }
   .legend-item { display: flex; align-items: center; gap: 8px; font-size: 13px; }
-  .legend-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .legend-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
   .dot-positive { background: #22c55e; }
-  .dot-neutral { background: #94a3b8; }
+  .dot-neutral { background: #a1a1aa; }
   .dot-negative { background: #ef4444; }
   .legend-name { flex: 1; color: var(--color-text-secondary); }
-  .legend-count { font-weight: 700; color: var(--color-text-primary); }
-  .legend-pct { color: var(--color-text-muted); font-size: 11px; width: 32px; text-align: right; }
-  .sentiment-status-note {
-    margin: 0; text-align: center; font-size: 11.5px; color: var(--color-text-muted);
-    background: var(--color-surface); padding: 8px 12px; border-radius: 8px;
-  }
-  .sentiment-status-note.note-neutral { color: var(--color-text-secondary); font-weight: 500; }
+  .legend-count { font-weight: 600; color: var(--color-text-primary); font-variant-numeric: tabular-nums; }
+  .legend-pct { color: var(--color-text-muted); font-size: 12px; width: 36px; text-align: right; font-variant-numeric: tabular-nums; }
+  .sentiment-status-note { margin: 0; text-align: center; font-size: 12.5px; color: var(--color-text-muted); }
 
-  .btn-analysis { display: block; text-align: center; padding: 10px; background: var(--color-surface); border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--color-accent); margin-top: 10px; transition: background 0.15s; }
-  .btn-analysis:hover { background: rgba(230,57,70,0.1); }
+  .btn-analysis { display: block; margin-top: 18px; font-size: 13px; color: var(--color-text-secondary); text-decoration: none; }
+  .btn-analysis:hover { color: var(--color-text-primary); }
+  .newsletter-box { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--color-border); font-size: 13px; color: var(--color-text-secondary); }
+  .newsletter-box b { color: var(--color-text-primary); font-weight: 600; margin-left: 4px; }
+  .newsletter-box button { height: 30px; padding: 0 10px; background: var(--color-bg-card); border: 1px solid var(--color-border-light); color: var(--color-text-primary); border-radius: 7px; font: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer; }
+  .newsletter-box button:hover { background: var(--color-surface); }
 
   @media (max-width: 1200px) {
-    .dash-lower { grid-template-columns: 1fr; }
+    .dash-lower { grid-template-columns: minmax(0, 1fr); }
     .stats-grid { grid-template-columns: repeat(2, 1fr); }
+    .stat-card:nth-child(3) { border-left: none; }
+    .stat-card:nth-child(n + 3) { border-top: 1px solid var(--color-border); }
   }
   @media (max-width: 600px) {
-    .stats-grid { grid-template-columns: 1fr; }
+    .stat-card { padding: 14px 16px; }
+    .stat-value { font-size: 22px; }
   }
-  .welcome-banner .welcome-text h2, .welcome-banner .welcome-text p, .welcome-banner .welcome-name { color: #fff; }
-  .newsletter-box { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--color-border); font-size: 13px; color: var(--color-text-secondary); }
-  .newsletter-box button { background: none; border: 1px solid var(--color-border); color: var(--color-text-primary); border-radius: 8px; padding: 6px 10px; font: inherit; font-weight: 600; cursor: pointer; }
 </style>
 
 <script>
@@ -304,7 +238,7 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
     if (comments.total) {
       const pos = Math.round((comments.positive / comments.total) * 360);
       const neu = pos + Math.round((comments.neutral / comments.total) * 360);
-      el('donut').style.background = `conic-gradient(#22c55e 0deg ${pos}deg, #94a3b8 ${pos}deg ${neu}deg, #ef4444 ${neu}deg 360deg)`;
+      el('donut').style.background = `conic-gradient(#22c55e 0deg ${pos}deg, #a1a1aa ${pos}deg ${neu}deg, #ef4444 ${neu}deg 360deg)`;
     }
   }).catch(() => {});
 
@@ -336,7 +270,7 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
       setText(node, '.rn-status', published ? 'Terbit' : review ? 'Menunggu' : scheduled ? 'Terjadwal' : 'Draft');
       node.querySelector('.rn-status')!.classList.add(published ? 'status-published' : review ? 'status-review' : scheduled ? 'status-scheduled' : 'status-draft');
       setText(node, '.rn-cat', n.category);
-      setText(node, '.rn-views', `👁 ${n.viewCount.toLocaleString('id-ID')}`);
+      setText(node, '.rn-views', `${n.viewCount.toLocaleString('id-ID')} tayangan`);
       (node.querySelector('.rn-edit-btn') as HTMLAnchorElement).href = `/dashboard/news/edit?id=${n.id}`;
       return node;
     }));

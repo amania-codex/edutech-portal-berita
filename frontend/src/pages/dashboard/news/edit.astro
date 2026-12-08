@@ -350,41 +350,41 @@ import WritingAssistant from '../../../components/WritingAssistant.astro';
   }
 
   .save-indicator {
-    font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;
+    font-size: 11px; font-weight: 600; 
     padding: 3px 8px; border-radius: 4px;
     background: var(--color-surface); border: 1px solid var(--color-border);
     color: var(--color-text-muted); white-space: nowrap;
   }
-  .save-indicator.saved { background: rgba(34,197,94,0.08); border-color: rgba(34,197,94,0.25); color: #16a34a; }
-  .save-indicator.saving { background: rgba(59,130,246,0.08); border-color: rgba(59,130,246,0.25); color: #3b82f6; }
+  .save-indicator.saved { background: var(--d-success-bg); border-color: transparent; color: var(--d-success); }
+  .save-indicator.saving { background: var(--d-info-bg); border-color: transparent; color: var(--d-info); }
 
   .gb-icon-btn {
     display: flex; align-items: center; justify-content: center;
     width: 32px; height: 32px; border-radius: 6px;
-    border: 1px solid var(--color-border); background: var(--color-surface);
+    border: 1px solid var(--color-border-light); background: var(--color-bg-card);
     color: var(--color-text-secondary);
     cursor: pointer; transition: all 0.15s;
   }
   .gb-icon-btn svg { width: 15px; height: 15px; }
-  .gb-icon-btn:hover { color: var(--color-text-primary); border-color: var(--color-text-secondary); }
-  .gb-icon-btn.active { background: rgba(225,29,72,0.08); border-color: rgba(225,29,72,0.3); color: var(--color-accent); }
+  .gb-icon-btn:hover { color: var(--color-text-primary); background: var(--color-surface); }
+  .gb-icon-btn.active { background: var(--color-accent-light); border-color: var(--color-border-light); color: var(--color-accent); }
 
   .gb-btn-secondary {
     padding: 6px 14px; border-radius: 6px;
-    border: 1px solid var(--color-border); background: var(--color-surface);
-    color: var(--color-text-secondary);
+    border: 1px solid var(--color-border-light); background: var(--color-bg-card);
+    color: var(--color-text-primary);
     font-size: 13px; font-weight: 600; font-family: var(--font-sans);
     cursor: pointer; transition: all 0.15s; white-space: nowrap;
   }
-  .gb-btn-secondary:hover { color: var(--color-text-primary); border-color: var(--color-text-secondary); }
+  .gb-btn-secondary:hover { background: var(--color-surface); }
 
   .gb-btn-primary {
     padding: 6px 16px; border-radius: 6px;
     border: none; background: var(--color-accent); color: white;
-    font-size: 13px; font-weight: 700; font-family: var(--font-sans);
+    font-size: 13px; font-weight: 600; font-family: var(--font-sans);
     cursor: pointer; transition: background 0.15s; white-space: nowrap;
   }
-  .gb-btn-primary:hover { background: #be123c; }
+  .gb-btn-primary:hover { background: var(--color-accent-hover); }
   .review-bar { margin: 12px 16px 0; padding: 12px 16px; border-radius: 10px; font-size: 13px; line-height: 1.5; }
   .review-bar[hidden] { display: none; }
   .review-note { background: rgba(220, 38, 38, 0.08); border: 1px solid rgba(220, 38, 38, 0.3); color: #b91c1c; }
@@ -408,7 +408,7 @@ import WritingAssistant from '../../../components/WritingAssistant.astro';
     flex: 1;
     overflow-y: auto;
     padding: 32px 24px 65vh;
-    background: var(--color-bg-primary);
+    background: var(--color-bg-card);
   }
 
   .gb-page {
@@ -418,7 +418,7 @@ import WritingAssistant from '../../../components/WritingAssistant.astro';
 
   .gb-title {
     font-size: 2rem;
-    font-weight: 800;
+    font-weight: 650;
     color: var(--color-text-primary);
     line-height: 1.3;
     margin-bottom: 20px;
@@ -449,7 +449,7 @@ import WritingAssistant from '../../../components/WritingAssistant.astro';
   :global(.gb-block:focus-within),
   :global(.gb-block.selected) {
     border-color: var(--color-accent);
-    background: rgba(225,29,72,0.02);
+    background: var(--color-accent-light);
   }
 
   :global(.gb-block-toolbar) {
@@ -476,15 +476,14 @@ import WritingAssistant from '../../../components/WritingAssistant.astro';
     border: none; background: transparent;
     color: var(--color-text-secondary);
     cursor: pointer; transition: all 0.12s;
-    font-size: 11px; font-weight: 700; font-family: var(--font-sans);
+    font-size: 11px; font-weight: 600; font-family: var(--font-sans);
   }
   :global(.gb-tb-btn svg) { width: 13px; height: 13px; }
   :global(.gb-tb-btn:hover) { background: var(--color-surface); color: var(--color-text-primary); }
-  :global(.gb-tb-btn.del:hover) { background: rgba(239,68,68,0.1); color: #ef4444; }
+  :global(.gb-tb-btn.del:hover) { background: var(--d-danger-bg); color: var(--d-danger); }
   :global(.gb-tb-sep) { width: 1px; height: 18px; background: var(--color-border); margin: 0 1px; }
   :global(.gb-tb-type-label) {
-    font-size: 10px; font-weight: 700; text-transform: uppercase;
-    letter-spacing: 0.06em; color: var(--color-text-muted);
+    font-size: 10px; font-weight: 600;  color: var(--color-text-muted);
     padding: 0 8px; display: flex; align-items: center;
   }
 
@@ -503,7 +502,7 @@ import WritingAssistant from '../../../components/WritingAssistant.astro';
 
   :global(.block-heading) {
     padding: 8px 10px;
-    font-weight: 800; color: var(--color-text-primary);
+    font-weight: 650; color: var(--color-text-primary);
     outline: none; min-height: 38px;
     font-family: var(--font-sans);
   }
@@ -544,7 +543,7 @@ import WritingAssistant from '../../../components/WritingAssistant.astro';
     background: var(--color-bg-primary); cursor: pointer; transition: all 0.2s;
   }
   :global(.block-img-dropzone:hover), :global(.block-img-dropzone.dragging) {
-    border-color: var(--color-accent); background: rgba(225,29,72,0.03);
+    border-color: var(--color-accent); background: var(--color-accent-light);
   }
   :global(.block-img-dz-icon) { width: 32px; height: 32px; color: var(--color-text-muted); margin-bottom: 8px; flex-shrink: 0; display: block; }
   :global(.block-img-dz-label) { font-size: 13.5px; font-weight: 500; color: var(--color-text-secondary); margin: 0 0 4px; }
@@ -647,7 +646,7 @@ import WritingAssistant from '../../../components/WritingAssistant.astro';
   }
   :global(.add-block-btn:hover) {
     border-color: var(--color-accent); color: var(--color-accent);
-    background: rgba(225,29,72,0.03);
+    background: var(--color-accent-light);
   }
   :global(.add-block-icon) {
     width: 24px; height: 24px; border-radius: 5px;
@@ -699,7 +698,7 @@ import WritingAssistant from '../../../components/WritingAssistant.astro';
     display: flex; align-items: center; justify-content: space-between;
     width: 100%; padding: 12px 14px;
     background: none; border: none;
-    font-size: 12.5px; font-weight: 700; color: var(--color-text-primary);
+    font-size: 12.5px; font-weight: 600; color: var(--color-text-primary);
     cursor: pointer; transition: background 0.12s;
     font-family: var(--font-sans);
     text-align: left;
@@ -722,7 +721,7 @@ import WritingAssistant from '../../../components/WritingAssistant.astro';
   .version-actions { display: flex; gap: 10px; margin-top: 3px; }
   .version-actions button { padding: 0; border: 0; background: none; color: var(--color-accent); font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; }
   .version-actions button:disabled { color: var(--color-text-muted); cursor: default; }
-  .version-current { font-size: 10.5px; font-weight: 700; color: #16a34a; margin-left: 4px; }
+  .version-current { font-size: 10.5px; font-weight: 600; color: #16a34a; margin-left: 4px; }
   .diff-overlay { position: fixed; inset: 0; z-index: 3000; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(15, 23, 42, 0.55); }
   .diff-overlay[hidden] { display: none; }
   .diff-box { width: min(860px, 100%); max-height: 90vh; display: flex; flex-direction: column; gap: 10px; padding: 18px 20px; border-radius: 14px; background: var(--color-bg-card); border: 1px solid var(--color-border); box-shadow: 0 20px 60px rgba(0,0,0,0.3); }
@@ -764,7 +763,7 @@ import WritingAssistant from '../../../components/WritingAssistant.astro';
     background: var(--color-surface); cursor: pointer; transition: all 0.2s;
     text-align: center; margin-bottom: 8px;
   }
-  .feat-upload-zone:hover, .feat-upload-zone.dragging { border-color: var(--color-accent); background: rgba(225,29,72,0.03); }
+  .feat-upload-zone:hover, .feat-upload-zone.dragging { border-color: var(--color-accent); background: var(--color-accent-light); }
   .feat-upload-zone svg { width: 24px; height: 24px; color: var(--color-text-muted); margin-bottom: 6px; }
   .feat-upload-label { font-size: 12px; font-weight: 600; color: var(--color-text-secondary); margin: 0 0 2px; }
   .feat-upload-hint { font-size: 10.5px; color: var(--color-text-muted); margin: 0; }
@@ -772,7 +771,7 @@ import WritingAssistant from '../../../components/WritingAssistant.astro';
   .feat-or-sep {
     display: flex; align-items: center; justify-content: center;
     margin: 4px 0 10px; font-size: 11px; font-weight: 600; color: var(--color-text-muted);
-    text-transform: uppercase; letter-spacing: 0.05em;
+    
   }
   .feat-or-sep::before, .feat-or-sep::after {
     content: ''; flex: 1; height: 1px; background: var(--color-border); margin: 0 8px;

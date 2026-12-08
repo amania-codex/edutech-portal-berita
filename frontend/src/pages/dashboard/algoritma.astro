@@ -110,40 +110,40 @@ import '../../styles/admin.css';
 </DashboardLayout>
 
 <style is:global>
-  .algo .algo-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-top: 20px; }
-  .algo .tile { background: var(--color-bg-card); border: 1px solid var(--color-border); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; border-top: 3px solid var(--color-accent); }
-  .algo .tile-k { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--color-text-muted); }
-  .algo .tile b { font-size: 22px; font-weight: 800; color: var(--color-text-primary); }
-  .algo .tile small { font-size: 12px; color: var(--color-text-secondary); }
-  .algo .card-title { font-size: 16px; margin-bottom: 8px; }
+  .algo .algo-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); margin-top: 20px; background: var(--color-bg-card); border: 1px solid var(--color-border); border-radius: var(--d-radius); overflow: hidden; }
+  .algo .tile { padding: 16px 18px; display: flex; flex-direction: column; gap: 4px; box-shadow: -1px 0 0 var(--color-border); }
+  .algo .tile-k { font-size: 13px; color: var(--color-text-muted); }
+  .algo .tile b { font-size: 22px; font-weight: 650; letter-spacing: -0.4px; color: var(--color-text-primary); font-variant-numeric: tabular-nums; }
+  .algo .tile small { font-size: 12px; color: var(--color-text-muted); }
+  .algo .card-title { font-size: 15px; margin-bottom: 8px; }
   .algo .algo-desc { font-size: 13.5px; line-height: 1.7; color: var(--color-text-secondary); margin: 0 0 8px; max-width: 900px; }
-  .algo .algo-desc a { color: var(--color-accent); font-weight: 600; }
+  .algo .algo-desc a { color: var(--color-text-primary); text-decoration: underline; text-underline-offset: 2px; }
   .algo .algo-formula { display: inline-block; font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 8px; padding: 6px 10px; margin: 0 0 12px; color: var(--color-text-primary); overflow-wrap: anywhere; }
   .algo .algo-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin: 8px 0 4px; }
   @media (max-width: 900px) { .algo .algo-grid { grid-template-columns: 1fr; } }
-  .algo .sub { font-size: 12.5px; font-weight: 700; color: var(--color-text-primary); margin: 0 0 6px; }
+  .algo .sub { font-size: 13px; font-weight: 600; color: var(--color-text-primary); margin: 0 0 6px; }
   .algo table.mini th { padding: 8px 10px; font-size: 11px; }
   .algo table.mini td { padding: 8px 10px; font-size: 13px; }
   .algo table.matrix td, .algo table.matrix th { text-align: center; }
-  .algo table.matrix td.hit { background: rgba(34, 197, 94, 0.16); font-weight: 800; }
-  .algo table.matrix td.miss { background: rgba(239, 68, 68, 0.1); }
+  .algo table.matrix td.hit { background: var(--d-success-bg); color: var(--d-success); font-weight: 650; }
+  .algo table.matrix td.miss { background: var(--d-danger-bg); }
   .algo .try { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
   .algo .try .input { flex: 1 1 260px; min-width: 0; }
   .algo .try-col { flex-direction: column; align-items: stretch; }
   .algo .try-col .btn { align-self: flex-start; }
   .algo .try-col .input { flex: none; }
-  .algo .try-out { margin-top: 12px; padding: 12px 14px; border: 1px dashed var(--color-border); border-radius: 10px; font-size: 13.5px; color: var(--color-text-primary); display: grid; gap: 8px; }
+  .algo .try-out { margin-top: 12px; padding: 12px 14px; background: var(--color-bg-primary); border: 1px solid var(--color-border); border-radius: 8px; font-size: 13.5px; color: var(--color-text-primary); display: grid; gap: 8px; }
   .algo .try-out[hidden] { display: none; }
   .algo .try-out ol { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
   .algo .try-out a { color: var(--color-accent); }
   .algo .bar { display: grid; grid-template-columns: 70px 1fr 48px; align-items: center; gap: 8px; font-size: 12.5px; }
-  .algo .bar-track { height: 10px; border-radius: 999px; background: var(--color-surface); overflow: hidden; }
+  .algo .bar-track { height: 6px; border-radius: 999px; background: var(--color-surface); overflow: hidden; }
   .algo .bar-fill { height: 100%; border-radius: 999px; background: var(--color-accent); }
   .algo .bar-fill.positive { background: #22c55e; }
-  .algo .bar-fill.neutral { background: #94a3b8; }
+  .algo .bar-fill.neutral { background: #a1a1aa; }
   .algo .bar-fill.negative { background: #ef4444; }
   .algo .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-  .algo .chip { padding: 3px 10px; border-radius: 999px; border: 1px solid var(--color-border); font-size: 12px; background: var(--color-bg-card); }
+  .algo .chip { padding: 2px 8px; border-radius: 6px; border: 1px solid var(--color-border); font-size: 12px; background: var(--color-bg-card); }
   .algo .feat { font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; color: var(--color-text-muted); overflow-wrap: anywhere; }
   .algo .ban-place { margin-top: 14px; }
   .algo .ban-place h4 { margin: 0 0 6px; font-size: 13px; text-transform: capitalize; color: var(--color-text-primary); }

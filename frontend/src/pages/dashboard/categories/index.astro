@@ -98,56 +98,53 @@ import DashboardLayout from '../../../layouts/DashboardLayout.astro';
 </DashboardLayout>
 
 <style>
-  .dashboard-header-flex { display: flex; justify-content: space-between; align-items: flex-end; }
-  .page-title { font-size: 24px; font-weight: 800; color: var(--color-text-primary); margin: 0 0 4px; }
-  .page-subtitle { color: var(--color-text-secondary); margin: 0; font-size: 14px; }
-  .mt-6 { margin-top: 24px; }
+  .dashboard-header-flex { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+  .page-title { font-size: 22px; font-weight: 650; letter-spacing: -0.3px; color: var(--color-text-primary); margin: 0 0 4px; }
+  .page-subtitle { color: var(--color-text-muted); margin: 0; font-size: 13.5px; }
+  .mt-6 { margin-top: 20px; }
   .mt-4 { margin-top: 16px; }
 
-  /* Buttons */
-  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 18px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; transition: all 0.2s; border: none; font-family: var(--font-sans); }
-  .btn svg { width: 16px; height: 16px; }
-  .btn-primary { background: var(--color-accent); color: white; }
-  .btn-primary:hover { background: #c1121f; transform: translateY(-1px); box-shadow: 0 4px 12px rgba(230,57,70,0.25); }
-  .btn-outline { background: transparent; border: 1px solid var(--color-border); color: var(--color-text-primary); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 36px; padding: 0 14px; border-radius: 8px; font-size: 13.5px; font-weight: 500; cursor: pointer; transition: background 0.12s; border: 1px solid transparent; font-family: var(--font-sans); white-space: nowrap; }
+  .btn svg { width: 15px; height: 15px; }
+  .btn-primary { background: var(--color-accent); color: #fff; font-weight: 600; }
+  .btn-primary:hover { background: var(--color-accent-hover); }
+  .btn-outline { background: var(--color-bg-card); border-color: var(--color-border-light); color: var(--color-text-primary); }
   .btn-outline:hover { background: var(--color-surface); }
-  
-  .btn-icon { background: none; border: none; cursor: pointer; color: var(--color-text-muted); padding: 6px; border-radius: 6px; transition: all 0.2s; }
-  .btn-icon svg { width: 18px; height: 18px; }
-  .btn-icon:hover { background: var(--color-surface); color: var(--color-text-primary); }
-  .btn-edit:hover { color: #3b82f6; background: rgba(59,130,246,0.1); }
-  .btn-delete:hover { color: #ef4444; background: rgba(239,68,68,0.1); }
 
-  /* Table */
+  .btn-icon { display: inline-grid; place-items: center; width: 30px; height: 30px; background: none; border: none; cursor: pointer; color: var(--color-text-muted); border-radius: 7px; transition: background 0.12s, color 0.12s; }
+  .btn-icon svg { width: 15px; height: 15px; }
+  .btn-icon:hover { background: var(--color-surface); color: var(--color-text-primary); }
+  .btn-delete:hover { color: var(--d-danger); background: var(--d-danger-bg); }
+
+  .dash-card.mt-6 { padding: 0; overflow: hidden; }
   .table-container { overflow-x: auto; }
   .data-table { width: 100%; border-collapse: collapse; text-align: left; }
-  .data-table th { padding: 14px 16px; font-size: 13px; font-weight: 700; color: var(--color-text-muted); text-transform: uppercase; letter-spacing: 0.05em; border-bottom: 2px solid var(--color-border); }
-  .data-table td { padding: 16px; font-size: 14px; color: var(--color-text-primary); border-bottom: 1px solid var(--color-border); vertical-align: middle; }
-  .data-table tbody tr:hover { background: var(--color-surface); }
+  .data-table th { padding: 10px 16px; font-size: 12.5px; font-weight: 500; color: var(--color-text-muted); border-bottom: 1px solid var(--color-border); white-space: nowrap; }
+  .data-table td { padding: 11px 16px; font-size: 13.5px; color: var(--color-text-primary); border-bottom: 1px solid var(--color-border); vertical-align: middle; }
+  .data-table tbody tr:last-child td { border-bottom: none; }
+  .data-table tbody tr:hover { background: var(--color-bg-hover); }
   .text-right { text-align: right; }
   .text-center { text-align: center; }
-  .empty-state { padding: 40px !important; color: var(--color-text-muted) !important; font-style: italic; }
+  .empty-state { padding: 48px 16px !important; color: var(--color-text-muted) !important; }
 
-  /* Modal */
-  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; display: flex; align-items: center; justify-content: center; opacity: 0; visibility: hidden; transition: all 0.2s; backdrop-filter: blur(2px); }
+  .modal-overlay { position: fixed; inset: 0; background: var(--d-overlay); z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 16px; opacity: 0; visibility: hidden; transition: opacity 0.15s, visibility 0.15s; }
   .modal-overlay.active { opacity: 1; visibility: visible; }
-  .modal-content { background: var(--color-bg-card); width: 100%; max-width: 450px; border-radius: 16px; box-shadow: 0 10px 40px rgba(0,0,0,0.2); transform: translateY(20px); transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
-  .modal-overlay.active .modal-content { transform: translateY(0); }
-  .modal-header { display: flex; align-items: center; justify-content: space-between; padding: 20px 24px; border-bottom: 1px solid var(--color-border); }
-  .modal-title { margin: 0; font-size: 18px; font-weight: 700; color: var(--color-text-primary); }
-  .modal-close { background: none; border: none; font-size: 18px; color: var(--color-text-muted); cursor: pointer; padding: 4px; border-radius: 4px; transition: background 0.2s; }
+  .modal-content { background: var(--color-bg-card); width: 100%; max-width: 440px; border: 1px solid var(--color-border); border-radius: 14px; box-shadow: var(--d-pop-shadow); transform: translateY(8px); transition: transform 0.2s ease; max-height: calc(100vh - 32px); overflow-y: auto; }
+  .modal-overlay.active .modal-content { transform: none; }
+  .modal-header { display: flex; align-items: center; justify-content: space-between; padding: 16px 22px; border-bottom: 1px solid var(--color-border); }
+  .modal-title { margin: 0; font-size: 16px; font-weight: 600; color: var(--color-text-primary); }
+  .modal-close { width: 30px; height: 30px; display: grid; place-items: center; background: none; border: none; font-size: 15px; color: var(--color-text-muted); cursor: pointer; border-radius: 7px; }
   .modal-close:hover { background: var(--color-surface); color: var(--color-text-primary); }
-  .modal-body { padding: 24px; }
-  .form-group { display: flex; flex-direction: column; gap: 8px; }
-  .form-label { font-size: 13px; font-weight: 600; color: var(--color-text-secondary); }
-  .form-input { padding: 10px 14px; border-radius: 8px; border: 1px solid var(--color-border-light); background: var(--color-bg-primary); color: var(--color-text-primary); font-family: var(--font-sans); font-size: 14px; transition: all 0.2s; outline: none; }
-  .form-input:focus { border-color: var(--color-accent); box-shadow: 0 0 0 3px rgba(230,57,70,0.1); }
+  .modal-body { padding: 20px 22px; }
+  .form-group { display: flex; flex-direction: column; gap: 6px; }
+  .form-label { font-size: 13px; font-weight: 500; color: var(--color-text-primary); }
+  .form-input { padding: 9px 12px; border-radius: 8px; border: 1px solid var(--color-border-light); background: var(--color-bg-card); color: var(--color-text-primary); font-family: var(--font-sans); font-size: 13.5px; transition: border-color 0.12s, box-shadow 0.12s; outline: none; }
+  .form-input:focus { border-color: var(--color-accent); box-shadow: var(--d-ring); }
   .form-hint { font-size: 12px; color: var(--color-text-muted); margin: 0; }
-  .modal-actions { display: flex; justify-content: flex-end; gap: 12px; }
-  .form-check { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--color-text-primary); cursor: pointer; }
-  .form-error { margin: 12px 0 0; padding: 10px 12px; border-radius: 8px; background: rgba(239,68,68,0.1); color: #b91c1c; font-size: 13px; }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+  .form-check { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--color-text-primary); cursor: pointer; }
+  .form-error { margin: 12px 0 0; padding: 10px 12px; border-radius: 8px; background: var(--d-danger-bg); color: var(--d-danger); font-size: 13px; }
   .form-error[hidden] { display: none; }
-  .modal-content { max-height: calc(100vh - 32px); overflow-y: auto; }
 </style>
 
 <script>

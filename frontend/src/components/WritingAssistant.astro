@@ -43,36 +43,37 @@
 </div>
 
 <style is:global>
-  .wa-card { margin: 12px 12px 4px; padding: 12px; border: 1px solid var(--color-border); border-radius: 10px; background: linear-gradient(180deg, rgba(249, 115, 22, 0.06), transparent 70%); display: flex; flex-direction: column; gap: 10px; }
+  .wa-card { margin: 12px 12px 4px; padding: 14px; border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-bg-card); display: flex; flex-direction: column; gap: 12px; }
   .wa-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  .wa-title { font-size: 13px; font-weight: 800; color: var(--color-text-primary); }
+  .wa-title { font-size: 13px; font-weight: 600; color: var(--color-text-primary); }
   .wa-title span { color: var(--color-accent); }
-  .wa-refresh { border: 1px solid var(--color-border); background: var(--color-bg-card); color: var(--color-text-secondary); border-radius: 6px; width: 28px; height: 28px; cursor: pointer; font-size: 15px; line-height: 1; }
-  .wa-refresh:hover { color: var(--color-accent); border-color: var(--color-accent); }
-  .wa-status { margin: 0; font-size: 11.5px; color: var(--color-text-muted); }
-  .wa-dup { padding: 8px 10px; border-radius: 8px; border: 1px solid #fca5a5; background: rgba(220, 38, 38, 0.06); font-size: 12px; color: var(--color-text-primary); }
+  .wa-refresh { display: grid; place-items: center; border: 1px solid var(--color-border-light); background: var(--color-bg-card); color: var(--color-text-muted); border-radius: 7px; width: 28px; height: 28px; cursor: pointer; font-size: 14px; line-height: 1; }
+  .wa-refresh:hover { background: var(--color-surface); color: var(--color-text-primary); }
+  .wa-status { margin: -6px 0 0; font-size: 12px; color: var(--color-text-muted); }
+  .wa-dup { padding: 10px 12px; border-radius: 8px; border: 1px solid var(--color-border); box-shadow: inset 2px 0 0 var(--d-warning, #b45309); background: var(--d-warning-bg, rgba(217,119,6,.08)); font-size: 12.5px; color: var(--color-text-primary); }
+  .wa-dup b, .wa-dup strong { font-weight: 600; }
   .wa-dup[hidden], .wa-group[hidden] { display: none; }
   .wa-dup ul { margin: 6px 0 4px; padding-left: 16px; display: grid; gap: 4px; }
-  .wa-dup a { color: #dc2626; font-weight: 600; text-decoration: none; }
-  .wa-dup a:hover { text-decoration: underline; }
+  .wa-dup a { color: var(--color-text-primary); font-weight: 500; text-decoration: underline; text-underline-offset: 2px; text-decoration-color: var(--color-border-light); }
+  .wa-dup a:hover { text-decoration-color: currentColor; }
   .wa-dup .wa-sim { color: var(--color-text-muted); font-weight: 400; }
-  .wa-note { margin: 0; font-size: 11px; color: var(--color-text-muted); }
+  .wa-note { margin: 0; font-size: 11.5px; color: var(--color-text-muted); }
   .wa-group { display: flex; flex-direction: column; gap: 6px; }
-  .wa-label { font-size: 11.5px; font-weight: 700; color: var(--color-text-secondary); }
+  .wa-label { font-size: 12px; font-weight: 500; color: var(--color-text-secondary); }
   .wa-label small { font-weight: 400; color: var(--color-text-muted); }
-  .wa-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-  .wa-chip { border: 1px solid var(--color-border); background: var(--color-bg-card); color: var(--color-text-primary); border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 600; cursor: pointer; font-family: inherit; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .wa-chip:hover { border-color: var(--color-accent); color: var(--color-accent); }
-  .wa-chip.is-on { background: var(--color-accent); border-color: var(--color-accent); color: #fff; }
-  .wa-chip .wa-best { font-size: 10px; opacity: 0.8; margin-left: 4px; }
-  .wa-textarea { width: 100%; box-sizing: border-box; resize: vertical; min-height: 76px; padding: 8px 10px; border: 1.5px solid var(--color-border); border-radius: 8px; background: var(--color-bg-card); color: var(--color-text-primary); font: 12.5px/1.5 var(--font-sans); outline: none; }
-  .wa-textarea:focus { border-color: var(--color-accent); }
+  .wa-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+  .wa-chip { border: 1px solid var(--color-border-light); background: var(--color-bg-card); color: var(--color-text-primary); border-radius: 6px; padding: 3px 8px; font-size: 12px; font-weight: 500; cursor: pointer; font-family: inherit; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: background 0.12s, border-color 0.12s; }
+  .wa-chip:hover { background: var(--color-surface); }
+  .wa-chip.is-on { background: var(--color-text-primary); border-color: var(--color-text-primary); color: var(--color-bg-card); }
+  .wa-chip .wa-best { font-size: 10.5px; opacity: 0.7; margin-left: 4px; font-weight: 400; }
+  .wa-textarea { width: 100%; box-sizing: border-box; resize: vertical; min-height: 76px; padding: 8px 10px; border: 1px solid var(--color-border-light); border-radius: 8px; background: var(--color-bg-card); color: var(--color-text-primary); font: 12.5px/1.5 var(--font-sans); outline: none; transition: border-color 0.12s, box-shadow 0.12s; }
+  .wa-textarea:focus { border-color: var(--color-accent); box-shadow: var(--d-ring, none); }
   .wa-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  .wa-btn { border: 1px solid var(--color-accent); background: transparent; color: var(--color-accent); border-radius: 7px; padding: 6px 10px; font-size: 12px; font-weight: 700; cursor: pointer; font-family: inherit; }
-  .wa-btn:hover:not(:disabled) { background: var(--color-accent); color: #fff; }
+  .wa-btn { height: 28px; border: 1px solid var(--color-border-light); background: var(--color-bg-card); color: var(--color-text-primary); border-radius: 7px; padding: 0 10px; font-size: 12px; font-weight: 500; cursor: pointer; font-family: inherit; }
+  .wa-btn:hover:not(:disabled) { background: var(--color-surface); }
   .wa-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-  .wa-count { font-size: 11px; color: var(--color-text-muted); }
-  .wa-foot { margin: 0; font-size: 10.5px; line-height: 1.5; color: var(--color-text-muted); }
+  .wa-count { font-size: 11.5px; color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+  .wa-foot { margin: 0; font-size: 11px; line-height: 1.5; color: var(--color-text-muted); }
 </style>
 
 <script>
