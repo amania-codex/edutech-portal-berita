@@ -13,7 +13,7 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
         <div class="profile-info">
           <h2 class="profile-name" id="p-name">Memuat...</h2>
           <p class="profile-email" id="p-email"></p>
-          <span class="profile-role">Administrator</span>
+          <span class="profile-role" id="p-role">-</span>
         </div>
       </div>
 
@@ -57,9 +57,14 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
     el('p-email').textContent = u.email;
     el('p-joined').textContent = formatDate(u.created_at, { day: 'numeric', month: 'long', year: 'numeric' });
     el('p-initial').textContent = (u.name || 'U').charAt(0).toUpperCase();
+    const ROLE: Record<string, string> = { admin: 'Administrator', editor: 'Editor', penulis: 'Penulis', kontributor: 'Kontributor' };
+    el('p-role').textContent = ROLE[u.role] || u.role || '-';
     if (u.avatar) {
-      el('p-avatar').src = assetUrl(u.avatar);
-      show(el('p-avatar'), true);
+      const img = el('p-avatar') as HTMLImageElement;
+      // Foto gagal dimuat (alamat rusak/terhapus) -> kembali ke huruf inisial
+      img.onerror = () => { show(img, false); show(el('p-initial'), true); };
+      img.src = assetUrl(u.avatar);
+      show(img, true);
       show(el('p-initial'), false);
     }
     el('p-bio').textContent = u.bio || 'Belum ada bio.';

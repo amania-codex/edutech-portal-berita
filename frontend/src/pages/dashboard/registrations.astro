@@ -86,7 +86,8 @@ import '../../styles/admin.css';
         if (r.status !== 'verified') wrap.append(act('Verifikasi', 'btn-success reg-verify', 'verified'));
         if (r.status !== 'rejected') wrap.append(act('Tolak', 'btn-danger reg-reject', 'rejected'));
         actions.append(wrap);
-        tr.append(td(r.ticketCode), who, td(r.event?.title || '-'), td(`${r.tier === 'premium' ? 'Premium' : 'Reguler'} · ${amount}`), proof, status, actions);
+        const ticket = td(r.ticketCode); ticket.style.whiteSpace = 'nowrap';
+        tr.append(ticket, who, td(r.event?.title || '-'), td(`${r.tier === 'premium' ? 'Premium' : 'Reguler'} · ${amount}`), proof, status, actions);
         return tr;
       }));
     } catch {

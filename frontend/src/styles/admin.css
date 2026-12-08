@@ -16,7 +16,8 @@
 .adm .btn-outline:hover { background: var(--color-surface); }
 .adm .btn-success { background: var(--d-success-bg); color: var(--d-success); }
 .adm .btn-success:hover { background: var(--d-success); color: #fff; }
-.adm .btn-danger { background: var(--d-danger); color: #fff; }
+.adm .btn-danger { background: var(--d-danger-bg); color: var(--d-danger); }
+.adm .btn-danger:hover:not(:disabled) { background: #dc2626; color: #fff; }
 .adm .btn-link { background: none; border: none; color: var(--color-accent); cursor: pointer; font: inherit; font-weight: 500; padding: 0; }
 .adm .btn-link:hover { text-decoration: underline; }
 
