@@ -69,7 +69,21 @@ const reg = await call('POST', '/api/auth/register', { body: { name: 'Pengguna U
 const user = cookieOf(reg);
 check('daftar pengguna', reg.status === 200 && user.startsWith('auth_token='), reg.data);
 check('daftar: pendaftar baru otomatis Pembaca (role user)', reg.data?.user?.role === 'user', reg.data);
-check('daftar: pendaftar terbaru paling atas di Akun Redaksi', (await call('GET', '/api/admin/users?role=all', { cookie: admin })).data.find((u) => u.role === 'user')?.email === email);
+check('daftar: pendaftar terbaru paling atas di Akun Redaksi', (await call('GET', '/api/admin/users?role=user', { cookie: admin })).data[0]?.email === email);
+// Akun Redaksi per halaman (X-Total-Count), cari per id
+{
+  const p1 = await call('GET', '/api/admin/users?role=all&page=1&limit=2', { cookie: admin });
+  const total = Number(p1.headers.get('x-total-count'));
+  check('akun: per halaman + jumlah total', p1.status === 200 && p1.data.length === Math.min(2, total) && total >= 2, [p1.status, p1.data.length, total]);
+  const p2 = await call('GET', '/api/admin/users?role=all&page=2&limit=2', { cookie: admin });
+  check('akun: halaman 2 berisi akun lain', p2.status === 200 && p2.data.length > 0 && !p2.data.some((u) => p1.data.some((v) => v.id === u.id)), p2.data.map((u) => u.id));
+  const far = await call('GET', '/api/admin/users?role=all&page=99999&limit=50', { cookie: admin });
+  check('akun: halaman di luar jangkauan → kosong', far.status === 200 && far.data.length === 0);
+  const big = await call('GET', '/api/admin/users?role=all&limit=100000', { cookie: admin });
+  check('akun: limit kebesaran dibatasi', big.status === 200 && big.data.length <= 200);
+  const one = await call('GET', `/api/admin/users?id=${reg.data.user.id}`, { cookie: admin });
+  check('akun: cari per id', one.status === 200 && one.data.length === 1 && one.data[0].email === email, one.data);
+}
 {
   const row = (await call('GET', `/api/admin/users?role=user&q=${encodeURIComponent(email)}`, { cookie: admin })).data[0] || {};
   // waktu dikirim lengkap dengan zona waktu, supaya tampil benar dalam WIB walau server memakai UTC

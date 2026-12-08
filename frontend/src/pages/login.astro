@@ -4,8 +4,13 @@ import Layout from '../layouts/Layout.astro';
 import Navbar from '../components/Navbar.astro';
 import Footer from '../components/Footer.astro';
 import GoogleLogin from '../components/GoogleLogin.astro';
+import { getSettings } from '../lib/site';
 
-// Redirect if already logged in
+// Kontak redaksi untuk "Lupa password?" (Pengaturan Situs → Kontak)
+const settings = await getSettings();
+const contactEmail = (settings.contact_email || '').trim();
+const contactPhone = (settings.contact_phone || '').trim();
+const waNumber = contactPhone.replace(/\D/g, '').replace(/^0/, '62');
 
 ---
 
@@ -60,6 +65,20 @@ import GoogleLogin from '../components/GoogleLogin.astro';
               </button>
             </div>
           </div>
+
+          <details class="forgot" id="forgot-password">
+            <summary>Lupa password?</summary>
+            <div class="forgot-body">
+              <p><b>Email Anda Gmail?</b> Klik <b>Masuk dengan Google</b> di bawah. Akun Anda langsung tersambung tanpa perlu password.</p>
+              <p><b>Email lain?</b> Hubungi admin redaksi untuk dibuatkan password baru, lalu ganti sendiri di menu <b>Ganti Password</b> setelah masuk.</p>
+              {(contactEmail || waNumber) && (
+                <div class="forgot-contacts">
+                  {waNumber && <a class="forgot-btn" href={`https://wa.me/${waNumber}?text=${encodeURIComponent('Halo admin EduTech, saya lupa password akun saya. Email akun: ')}`} target="_blank" rel="noopener">WhatsApp Redaksi</a>}
+                  {contactEmail && <a class="forgot-btn" href={`mailto:${contactEmail}?subject=${encodeURIComponent('Lupa password akun EduTech')}`}>{contactEmail}</a>}
+                </div>
+              )}
+            </div>
+          </details>
 
           <button type="submit" class="btn-auth" id="login-btn">
             <span class="btn-text">Masuk</span>
@@ -272,6 +291,18 @@ import GoogleLogin from '../components/GoogleLogin.astro';
 
   .auth-link { color: var(--color-accent); font-weight: 600; }
   .auth-link:hover { text-decoration: underline; }
+
+  /* Lupa password (tanpa email): petunjuk Google / hubungi redaksi */
+  .forgot { margin: calc(-1 * var(--space-2)) 0 var(--space-4); font-size: var(--text-sm); }
+  .forgot summary { width: fit-content; margin-left: auto; cursor: pointer; color: var(--color-accent); font-weight: 600; list-style: none; }
+  .forgot summary::-webkit-details-marker { display: none; }
+  .forgot summary:hover { text-decoration: underline; }
+  .forgot-body { margin-top: var(--space-3); padding: 12px 14px; border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-surface); color: var(--color-text-secondary); line-height: 1.55; }
+  .forgot-body p { margin: 0 0 8px; }
+  .forgot-body p:last-of-type { margin-bottom: 0; }
+  .forgot-contacts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .forgot-btn { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--color-border); background: var(--color-bg-card); color: var(--color-text-primary); font-weight: 600; overflow-wrap: anywhere; }
+  .forgot-btn:hover { border-color: var(--color-accent); color: var(--color-accent); }
 
 
 </style>

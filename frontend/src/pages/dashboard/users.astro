@@ -46,6 +46,11 @@ import '../../styles/admin.css';
           <tbody id="user-rows"><tr><td colspan="6" class="empty">Memuat...</td></tr></tbody>
         </table>
       </div>
+      <div class="pager">
+        <button type="button" class="btn btn-sm btn-outline" id="prev-page" disabled>← Sebelumnya</button>
+        <span id="page-info"></span>
+        <button type="button" class="btn btn-sm btn-outline" id="next-page" disabled>Berikutnya →</button>
+      </div>
     </div>
 
     <div class="modal-overlay" id="user-modal">
@@ -108,10 +113,12 @@ import '../../styles/admin.css';
   .ns-text b { color: var(--color-text-primary); }
   .badge-new { margin-left: 6px; font-size: 10px; vertical-align: middle; }
   .user-joined { display: block; font-size: 11.5px; color: var(--color-text-muted); }
+  .adm .pager { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; border-top: 1px solid var(--color-border); font-size: 13px; color: var(--color-text-muted); }
+  .adm .pager #page-info { text-align: center; }
 </style>
 
 <script>
-  import { el, errorText, formatDate, getJSON, sendJSON } from '../../lib/client';
+  import { api, el, errorText, formatDate, getJSON, sendJSON } from '../../lib/client';
 
   const ROLE: Record<string, [string, string]> = {
     admin: ['Admin', 'b-red'],
@@ -133,24 +140,38 @@ import '../../styles/admin.css';
   /** Pendaftar (Pembaca) 7 hari terakhir: admin tinggal mengatur perannya bila perlu. */
   async function loadNewSignups() {
     try {
-      const readers: any[] = await getJSON('/admin/users?role=user');
+      // pendaftar terbaru paling atas → 200 teratas cukup untuk menghitung 7 hari terakhir
+      const readers: any[] = await getJSON('/admin/users?role=user&limit=200');
       const fresh = readers.filter(isNew);
       el('new-signups').hidden = fresh.length === 0;
       if (!fresh.length) return;
-      el('ns-count').textContent = `${fresh.length} pendaftar baru`;
+      el('ns-count').textContent = `${fresh.length}${fresh.length >= 200 ? '+' : ''} pendaftar baru`;
       const names = fresh.slice(0, 3).map((u) => u.name).join(', ') + (fresh.length > 3 ? `, dan ${fresh.length - 3} lainnya` : '');
       el('ns-names').textContent = `dalam 7 hari terakhir (${names}). Semua otomatis menjadi Pembaca. Klik "Ubah" pada akunnya untuk menjadikan Kontributor.`;
     } catch {}
   }
-  el('ns-show').addEventListener('click', () => { el('user-role-filter').value = 'user'; el('user-search').value = ''; load(); });
+  el('ns-show').addEventListener('click', () => { el('user-role-filter').value = 'user'; el('user-search').value = ''; page = 1; load(); });
+  el('prev-page').addEventListener('click', () => { page--; load(); });
+  el('next-page').addEventListener('click', () => { page++; load(); });
   const badge = (text: string, cls: string) => { const b = document.createElement('span'); b.className = `badge ${cls}`; b.textContent = text; return b; };
 
+  const PAGE = 50;
+  let page = 1;
+
   async function load() {
-    const params = new URLSearchParams({ role: el('user-role-filter').value });
+    const params = new URLSearchParams({ role: el('user-role-filter').value, page: String(page), limit: String(PAGE) });
     const q = el('user-search').value.trim();
     if (q) params.set('q', q);
     try {
-      const users: any[] = await getJSON(`/admin/users?${params}`);
+      const res = await api(`/admin/users?${params}`);
+      if (!res.ok) throw new Error(String(res.status));
+      const users: any[] = await res.json();
+      const total = Number(res.headers.get('X-Total-Count') || users.length);
+      const last = Math.max(1, Math.ceil(total / PAGE));
+      if (page > last) { page = last; return load(); }
+      el('page-info').textContent = `${total.toLocaleString('id-ID')} akun · halaman ${page} dari ${last}`;
+      el('prev-page').disabled = page <= 1;
+      el('next-page').disabled = page >= last;
       if (!users.length) {
         const tr = document.createElement('tr'); const c = td('Tidak ada akun.'); c.colSpan = 6; c.className = 'empty'; tr.append(c);
         return el('user-rows').replaceChildren(tr);
@@ -211,8 +232,8 @@ import '../../styles/admin.css';
   el('user-close').addEventListener('click', closeModal);
   el('user-cancel').addEventListener('click', closeModal);
   let timer: ReturnType<typeof setTimeout>;
-  el('user-search').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(load, 300); });
-  el('user-role-filter').addEventListener('change', load);
+  el('user-search').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => { page = 1; load(); }, 300); });
+  el('user-role-filter').addEventListener('change', () => { page = 1; load(); });
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();

@@ -99,7 +99,7 @@ import '../../styles/admin.css';
     el('f-user').hidden = false;
     el('f-user-name').textContent = 'Akun terpilih';
     // Nama akun (hanya admin yang punya daftar akun)
-    getJSON('/admin/users?role=all').then((list: any[]) => {
+    getJSON(`/admin/users?id=${encodeURIComponent(userId)}`).then((list: any[]) => {
       const u = list.find((x) => String(x.id) === userId);
       if (u) el('f-user-name').textContent = `Aktivitas ${u.name}`;
     }).catch(() => {});

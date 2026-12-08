@@ -3,6 +3,7 @@ package handlers
 import (
 	"fmt"
 	"net/mail"
+	"strconv"
 	"strings"
 	"time"
 
@@ -11,6 +12,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"golang.org/x/crypto/bcrypt"
+	"gorm.io/gorm"
 )
 
 var roleLabels = map[string]string{
@@ -32,9 +34,13 @@ type staffUserRow struct {
 	ArticleCount int64      `json:"articleCount"`
 }
 
-// GetUsers — GET /api/admin/users?role=staff|admin|editor|penulis|user&q=
+// GetUsers — GET /api/admin/users?role=staff|admin|editor|penulis|user&q=&id=&page=&limit=
+// Per halaman (bawaan 50, maks 200); jumlah seluruhnya di header X-Total-Count.
 func GetUsers(c *fiber.Ctx) error {
 	q := database.DB.Table("users").Where("users.deleted_at IS NULL")
+	if id := c.QueryInt("id", 0); id > 0 {
+		q = q.Where("users.id = ?", id)
+	}
 	switch role := c.Query("role"); role {
 	case "", "all":
 	case "staff":
@@ -46,14 +52,28 @@ func GetUsers(c *fiber.Ctx) error {
 		like := "%" + s + "%"
 		q = q.Where("(users.name LIKE ? OR users.email LIKE ?)", like, like)
 	}
+	limit := c.QueryInt("limit", 50)
+	if limit < 1 || limit > 200 {
+		limit = 50
+	}
+	page := c.QueryInt("page", 1)
+	if page < 1 {
+		page = 1
+	}
+	var total int64
+	if err := q.Session(&gorm.Session{}).Count(&total).Error; err != nil {
+		return c.Status(500).JSON(fiber.Map{"message": "Gagal mengambil daftar pengguna."})
+	}
+	c.Set("X-Total-Count", strconv.FormatInt(total, 10))
+
 	rows := make([]staffUserRow, 0)
-	err := q.Select(`users.id, users.name, users.email, users.role, users.suspended,
+	err := q.Session(&gorm.Session{}).Select(`users.id, users.name, users.email, users.role, users.suspended,
 		users.created_at,
 		users.last_login_at,
 		(SELECT COUNT(*) FROM articles a WHERE a.author_id = users.id AND a.deleted_at IS NULL) AS article_count`).
 		// tim redaksi di atas (urut nama); pembaca: pendaftar terbaru paling atas
 		Order("FIELD(users.role, 'admin', 'editor', 'penulis', 'kontributor', 'user'), CASE WHEN users.role = 'user' THEN users.created_at END DESC, users.name").
-		Limit(500).
+		Limit(limit).Offset((page - 1) * limit).
 		Scan(&rows).Error
 	if err != nil {
 		return c.Status(500).JSON(fiber.Map{"message": "Gagal mengambil daftar pengguna."})
