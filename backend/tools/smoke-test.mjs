@@ -606,6 +606,32 @@ check('kontributor: belum tampil di situs', (await call('GET', `/api/news/slug/$
   r = await call('PUT', `/api/admin/users/${uid}`, { cookie: admin, body: { role: 'user' } });
   check('admin: kembalikan jadi pembaca', r.status === 200 && r.data.role === 'user', r.data);
 }
+
+// ---------- admin menghapus akun ----------
+{
+  const target = await staffAccount('Akan Dihapus', 'penulis');
+  r = await call('POST', '/api/news', { cookie: target.cookie, body: { title: `Berita Akun Dihapus ${run}`, content: '<p>Isi tetap ada.</p>', category: catName, status: 'published' } });
+  const tn = r.data.data || {};
+  check('hapus akun: penulis tidak boleh menghapus akun', (await call('DELETE', `/api/admin/users/${target.id}`, { cookie: penA.cookie })).status === 403);
+  check('hapus akun: tanpa masuk ditolak', (await call('DELETE', `/api/admin/users/${target.id}`)).status === 401);
+  const adminId = (await call('GET', '/api/auth/session', { cookie: admin })).data.user.id;
+  r = await call('DELETE', `/api/admin/users/${adminId}`, { cookie: admin });
+  check('hapus akun: admin tidak bisa menghapus akun sendiri', r.status === 400, r.data);
+  check('hapus akun: akun tak ada → 404', (await call('DELETE', '/api/admin/users/999999999', { cookie: admin })).status === 404);
+  r = await call('DELETE', `/api/admin/users/${target.id}`, { cookie: admin });
+  check('hapus akun: admin menghapus akun', r.status === 200, r.data);
+  check('hapus akun: sesi akun terhapus langsung tidak berlaku', (await call('GET', '/api/auth/profile', { cookie: target.cookie })).status === 401);
+  check('hapus akun: sesi publik jadi tamu', (await call('GET', '/api/auth/session', { cookie: target.cookie })).data.loggedIn === false);
+  check('hapus akun: tidak bisa masuk lagi', (await call('POST', '/api/auth/login', { body: { email: target.email, password: 'rahasia-redaksi' } })).status === 401);
+  check('hapus akun: hilang dari Akun Redaksi', ((await call('GET', `/api/admin/users?id=${target.id}`, { cookie: admin })).data || []).length === 0);
+  r = await call('GET', `/api/news/slug/${tn.slug}`);
+  check('hapus akun: berita tulisannya tetap tampil', r.status === 200 && (r.data.data || r.data).author === target.name, r.data);
+  check('riwayat: penghapusan akun tercatat', ((await call('GET', `/api/admin/activity?type=pengguna&target_id=${target.id}`, { cookie: admin })).data || []).some((l) => l.action === 'hapus'));
+  r = await call('POST', '/api/admin/users', { cookie: admin, body: { name: 'Daftar Ulang', email: target.email, password: 'rahasia-redaksi', role: 'user' } });
+  check('hapus akun: email bisa dipakai lagi', r.status === 201, r.data);
+  if (r.data.id) await call('DELETE', `/api/admin/users/${r.data.id}`, { cookie: admin });
+  if (tn.ID) await call('DELETE', `/api/news/${tn.ID}`, { cookie: admin });
+}
 check('kontributor: terlihat di dashboard sendiri', (await call('GET', '/api/news?status=review&limit=100', { cookie: kon.cookie })).data.some((a) => a.ID === kn.ID));
 check('editor: daftar menunggu persetujuan', (await call('GET', '/api/news?status=review&limit=100', { cookie: edt.cookie })).data.some((a) => a.ID === kn.ID));
 check('ringkasan: jumlah menunggu persetujuan', (await call('GET', '/api/admin/stats', { cookie: admin })).data.news.review >= 1);

@@ -110,6 +110,7 @@ func Setup(app *fiber.App) {
 	api.Get("/admin/users", middleware.Protected(), middleware.AdminOnly(), handlers.GetUsers)
 	api.Post("/admin/users", middleware.Protected(), middleware.AdminOnly(), handlers.CreateUser)
 	api.Put("/admin/users/:id<int>", middleware.Protected(), middleware.AdminOnly(), handlers.UpdateUser)
+	api.Delete("/admin/users/:id<int>", middleware.Protected(), middleware.AdminOnly(), handlers.DeleteUser)
 	api.Get("/admin/activity", middleware.Protected(), middleware.StaffOnly(), handlers.GetActivity)
 
 	// Video YouTube (kolom video/podcast)

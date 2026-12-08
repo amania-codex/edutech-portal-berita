@@ -115,6 +115,7 @@ import '../../styles/admin.css';
   .user-joined { display: block; font-size: 11.5px; color: var(--color-text-muted); }
   .adm .pager { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; border-top: 1px solid var(--color-border); font-size: 13px; color: var(--color-text-muted); }
   .adm .pager #page-info { text-align: center; }
+  .adm .u-delete { color: #dc2626; }
 </style>
 
 <script>
@@ -130,7 +131,8 @@ import '../../styles/admin.css';
   const modal = el('user-modal') as HTMLElement;
   const form = el('user-form') as HTMLFormElement;
   let me: any = (window as any).__staff;
-  document.addEventListener('staff-ready', (e: any) => { me = e.detail; });
+  // akun sendiri tidak diberi tombol Hapus → gambar ulang daftar setelah tahu siapa yang masuk
+  document.addEventListener('staff-ready', (e: any) => { const first = !me; me = e.detail; if (first) load(); });
 
   const td = (text = '') => { const c = document.createElement('td'); c.textContent = text; return c; };
   const WEEK = 7 * 24 * 60 * 60 * 1000;
@@ -194,13 +196,27 @@ import '../../styles/admin.css';
         const edit = document.createElement('button'); edit.type = 'button'; edit.className = 'btn btn-sm btn-outline u-edit'; edit.textContent = 'Ubah';
         edit.addEventListener('click', () => openModal(u));
         const log = document.createElement('a'); log.className = 'btn btn-sm btn-link'; log.href = `/dashboard/activity?user_id=${u.id}`; log.textContent = 'Aktivitas';
-        wrap.append(edit, log); actions.append(wrap);
+        wrap.append(edit, log);
+        if (!(me && u.id === me.id)) {
+          const del = document.createElement('button'); del.type = 'button'; del.className = 'btn btn-sm btn-link u-delete'; del.textContent = 'Hapus';
+          del.addEventListener('click', () => removeUser(u));
+          wrap.append(del);
+        }
+        actions.append(wrap);
         tr.append(name, role, articles, td(u.lastLoginAt ? formatDate(u.lastLoginAt, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Belum pernah'), status, actions);
         return tr;
       }));
     } catch {
       el('user-rows').textContent = 'Gagal memuat daftar akun.'; window.showErrorModal('Gagal memuat daftar akun.');
     }
+  }
+
+  async function removeUser(u: any) {
+    const kept = u.articleCount > 0 ? `\n\n${u.articleCount} berita tulisannya TIDAK ikut terhapus (tetap tampil atas nama ${u.name}).` : '';
+    if (!confirm(`Hapus akun "${u.name}" (${u.email}) secara permanen?\n\nAkun ini tidak bisa masuk lagi dan tidak bisa dikembalikan.${kept}`)) return;
+    const res = await api(`/admin/users/${u.id}`, { method: 'DELETE' }).catch(() => null);
+    if (res?.ok) { load(); loadNewSignups(); return; }
+    window.showErrorModal(res ? await errorText(res, 'Gagal menghapus akun.') : 'Server tidak dapat dihubungi.');
   }
 
   function openModal(u?: any) {

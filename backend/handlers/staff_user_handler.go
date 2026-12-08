@@ -219,3 +219,38 @@ func UpdateUser(c *fiber.Ctx) error {
 	logActivity(c, "ubah", "pengguna", user.ID, user.Name, strings.Join(changes, "; "))
 	return c.JSON(fiber.Map{"id": user.ID, "name": user.Name, "email": user.Email, "role": user.Role, "suspended": user.Suspended})
 }
+
+// DeleteUser — DELETE /api/admin/users/:id (Admin): hapus akun permanen.
+// Berita tulisannya tetap ada (nama penulis tersimpan di berita), komentar tetap tampil,
+// pendaftaran event tetap tercatat. Bookmark, riwayat baca, notifikasi, dan suka komentarnya ikut dihapus.
+// Email yang sama bisa dipakai mendaftar lagi.
+func DeleteUser(c *fiber.Ctx) error {
+	me := currentClaims(c)
+	var user models.User
+	if err := database.DB.First(&user, c.Params("id")).Error; err != nil {
+		return c.Status(404).JSON(fiber.Map{"message": "Pengguna tidak ditemukan."})
+	}
+	if user.ID == me.UserID {
+		return c.Status(400).JSON(fiber.Map{"message": "Anda tidak dapat menghapus akun sendiri."})
+	}
+	if user.Role == models.RoleAdmin && !user.Suspended {
+		var admins int64
+		database.DB.Model(&models.User{}).Where("role = ? AND suspended = ? AND id <> ?", models.RoleAdmin, false, user.ID).Count(&admins)
+		if admins == 0 {
+			return c.Status(400).JSON(fiber.Map{"message": "Harus ada minimal satu admin aktif."})
+		}
+	}
+	err := database.DB.Transaction(func(tx *gorm.DB) error {
+		for _, m := range []interface{}{&models.Bookmark{}, &models.ReadingHistory{}, &models.Notification{}, &models.CommentLike{}} {
+			if err := tx.Unscoped().Where("user_id = ?", user.ID).Delete(m).Error; err != nil {
+				return err
+			}
+		}
+		return tx.Unscoped().Delete(&models.User{}, user.ID).Error
+	})
+	if err != nil {
+		return c.Status(500).JSON(fiber.Map{"message": "Gagal menghapus akun."})
+	}
+	logActivity(c, "hapus", "pengguna", user.ID, user.Name, fmt.Sprintf("Akun %s (%s) dihapus", user.Email, roleLabels[user.Role]))
+	return c.JSON(fiber.Map{"message": "Akun dihapus.", "id": user.ID})
+}
