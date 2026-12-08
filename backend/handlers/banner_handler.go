@@ -25,7 +25,8 @@ func GetActiveBanners(c *fiber.Ctx) error {
 		Order("created_at desc, id desc").Find(&banners).Error; err != nil {
 		return c.Status(500).JSON(fiber.Map{"message": "Gagal mengambil data poster"})
 	}
-	return c.JSON(banners)
+	// Urutan di tiap posisi: Thompson Sampling dari tayang & klik 30 hari terakhir (ai_engine.go)
+	return c.JSON(orderBannersThompson(banners))
 }
 
 // GetAllBanners — GET /api/admin/banners (Admin)

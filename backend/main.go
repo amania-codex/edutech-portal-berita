@@ -47,7 +47,7 @@ func main() {
 		AllowHeaders:     "Origin, Content-Type, Accept, Authorization",
 		AllowMethods:     "GET, POST, PUT, DELETE, OPTIONS",
 		AllowCredentials: true,
-		ExposeHeaders:    "X-Total-Count",
+		ExposeHeaders:    "X-Total-Count, X-Search-Corrected, X-Search-Engine",
 	}))
 
 	routes.Setup(app)

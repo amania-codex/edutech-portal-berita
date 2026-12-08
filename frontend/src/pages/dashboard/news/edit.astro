@@ -1,6 +1,7 @@
 ---
 import DashboardLayout from '../../../layouts/DashboardLayout.astro';
 import { API_BASE, BACKEND_URL } from '../../../lib/config';
+import WritingAssistant from '../../../components/WritingAssistant.astro';
 
 // Dibuka sebagai /dashboard/news/edit?id=123 (situs statis: satu halaman untuk semua artikel)
 ---
@@ -72,6 +73,7 @@ import { API_BASE, BACKEND_URL } from '../../../lib/config';
 
         <!-- Article Settings -->
         <div class="gb-tab-content active" id="tab-post">
+          <WritingAssistant />
 
           <div class="sb-section">
             <button class="sb-section-toggle" data-target="sec-summary">
@@ -1571,6 +1573,16 @@ import { API_BASE, BACKEND_URL } from '../../../lib/config';
       refreshPublishLabel();
       loadVersions();
       document.getElementById('tags').value = a.tags || '';
+      // Ringkasan lama: bila bukan potongan otomatis dari awal isi, anggap buatan penulis agar tidak tertimpa
+      const excerptEl = document.getElementById('excerpt');
+      if (excerptEl) {
+        excerptEl.value = a.excerpt || '';
+        const plain = new DOMParser().parseFromString(a.content || '', 'text/html').body.textContent; // tanpa memuat gambar
+        const norm = (t) => (t || '').replace(/\s+/g, ' ').trim();
+        const auto = norm((a.excerpt || '').replace(/(\.\.\.|…)$/, ''));
+        if (auto && !norm(plain).startsWith(auto)) excerptEl.dataset.dirty = '1';
+        excerptEl.setAttribute('data-loaded', '1');
+      }
       document.getElementById('is-featured').checked = !!a.isFeatured;
       showHistory(a);
       document.getElementById('is-trending').checked = !!a.isTrending;
@@ -1691,6 +1703,8 @@ import { API_BASE, BACKEND_URL } from '../../../lib/config';
       imageUrl: toPath(imageUrlInput.value.trim()),
       category: category,
       tags: document.getElementById('tags').value.trim(),
+      // Ringkasan dikirim hanya bila diisi/diubah (termasuk lewat "Buat ringkasan otomatis"); kosong = otomatis dari isi
+      excerpt: document.getElementById('excerpt')?.dataset.dirty === '1' ? document.getElementById('excerpt').value.trim() : undefined,
       status,
       publishAt,
       isFeatured: document.getElementById('is-featured').checked,

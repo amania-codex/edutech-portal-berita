@@ -453,7 +453,8 @@ try {
   // --- rekomendasi: "Pilihan untuk Anda" muncul setelah pembaca punya riwayat baca
   await go('/');
   check('beranda: Pilihan untuk Anda tersembunyi sebelum ada minat', (await ev(`document.getElementById('for-you').hidden`)) === true || (await ev(`document.querySelectorAll('#for-you-grid .for-you-card').length >= 3`)) === true);
-  const unsoedIds = ((await (await api('/news?q=Unsoed&limit=3&lite=1')).json()) || []).map((a) => a.ID);
+  // pencarian diurutkan menurut relevansi (BM25): "mahasiswa unsoed" → berita kampus Unsoed
+  const unsoedIds = ((await (await api('/news?q=mahasiswa%20unsoed&limit=3&lite=1')).json()) || []).map((a) => a.ID);
   for (const id of unsoedIds.slice(0, 3)) {
     await go(`/berita/${(await (await api(`/news/${id}`)).json()).slug}`);
     await until(`document.readyState === 'complete'`);

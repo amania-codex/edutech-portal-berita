@@ -1,0 +1,335 @@
+---
+import DashboardLayout from '../../layouts/DashboardLayout.astro';
+import '../../styles/admin.css';
+---
+
+<DashboardLayout title="Algoritma Sistem" activeMenu="algoritma" roles={['admin']}>
+  <div class="adm algo">
+    <div class="head">
+      <div>
+        <h2 class="page-title">Algoritma Sistem</h2>
+        <p class="page-subtitle">Algoritma yang bekerja di balik portal, cara kerjanya, dan hasil ujinya. Angka di halaman ini dihitung langsung dari data situs.</p>
+      </div>
+      <button type="button" class="btn btn-outline btn-sm" id="algo-refresh">↻ Muat ulang</button>
+    </div>
+
+    <!-- Ringkasan -->
+    <div class="algo-tiles" id="algo-tiles">
+      <div class="tile"><span class="tile-k">Pencarian</span><b id="t-search">–</b><small>BM25 + stemming</small></div>
+      <div class="tile"><span class="tile-k">Sentimen komentar</span><b id="t-sent">–</b><small>Naive Bayes</small></div>
+      <div class="tile"><span class="tile-k">Saran kategori</span><b id="t-cat">–</b><small>Naive Bayes (3 saran teratas)</small></div>
+      <div class="tile"><span class="tile-k">Rekomendasi & tag</span><b id="t-rec">–</b><small>TF-IDF · k-NN · cosine</small></div>
+      <div class="tile"><span class="tile-k">Urutan poster</span><b id="t-ban">–</b><small>Thompson Sampling</small></div>
+    </div>
+
+    <!-- 1. Pencarian -->
+    <section class="card card-pad">
+      <h3 class="card-title">1. Pencarian: Okapi BM25 + Stemming Bahasa Indonesia + Koreksi Salah Ketik</h3>
+      <p class="algo-desc">
+        Setiap kata di-<b>stem</b> ke kata dasarnya (algoritma Tala): <i>pendidikan, mendidik, pendidik → didik</i>.
+        Berita diberi skor <b>BM25</b>: kata kunci yang jarang muncul di berita lain bernilai lebih tinggi, dan kata di judul (×3) serta tag (×2)
+        lebih berbobot daripada di isi. Kata kunci yang tidak dikenal dikoreksi dengan <b>jarak Levenshtein</b>{' '}
+        (<i>pendidkan → pendidikan</i>) atau dilengkapi bila baru diketik sebagian (<i>pramu → pramuka</i>).
+      </p>
+      <p class="algo-formula">skor = Σ IDF(q) · tf·(k₁+1) / (tf + k₁·(1 − b + b·|D|/avgdl)),&nbsp; k₁ = 1,2 &nbsp;b = 0,75</p>
+      <p class="muted" id="search-meta"></p>
+      <form class="try" id="try-search">
+        <input class="input" id="try-search-q" placeholder="Coba cari, mis. pendidkan purbalingga" maxlength="100" />
+        <button class="btn btn-primary btn-sm" type="submit">Cari</button>
+      </form>
+      <div class="try-out" id="try-search-out" hidden></div>
+    </section>
+
+    <!-- 2. Sentimen -->
+    <section class="card card-pad">
+      <h3 class="card-title">2. Sentimen Komentar: Multinomial Naive Bayes</h3>
+      <p class="algo-desc">
+        Komentar dipecah menjadi kata dasar; negasi digabung dengan kata sesudahnya (<i>tidak bagus → tidak_bagus</i>).
+        Naive Bayes menghitung peluang komentar <b>positif / netral / negatif</b> dari seberapa sering setiap kata muncul di tiap kelas
+        (dengan Laplace smoothing). Model dilatih dari data awal ditambah <b>koreksi admin</b> di{' '}
+        <a href="/dashboard/comments">Analisis Komentar</a>, jadi makin sering dikoreksi makin pintar. Kata kasar tetap ditandai dengan kamus kata.
+      </p>
+      <p class="algo-formula">P(kelas | komentar) ∝ P(kelas) · Π P(kata | kelas),&nbsp; P(kata | kelas) = (n + 1) / (N + |V|)</p>
+      <div class="algo-grid">
+        <div>
+          <p class="sub">Perbandingan metode (data latih yang sama)</p>
+          <div class="table-wrap"><table class="mini"><thead><tr><th>Metode</th><th>Akurasi</th><th>Macro-F1</th></tr></thead><tbody id="sent-compare"></tbody></table></div>
+          <p class="muted" id="sent-meta"></p>
+        </div>
+        <div>
+          <p class="sub">Confusion matrix Naive Bayes (baris = label asli, kolom = tebakan)</p>
+          <div class="table-wrap" id="sent-matrix"></div>
+        </div>
+      </div>
+      <form class="try" id="try-sent">
+        <input class="input" id="try-sent-text" placeholder="Coba tulis komentar, mis. beritanya tidak bermanfaat" maxlength="500" />
+        <button class="btn btn-primary btn-sm" type="submit">Analisis</button>
+      </form>
+      <div class="try-out" id="try-sent-out" hidden></div>
+    </section>
+
+    <!-- 3. Asisten penulisan -->
+    <section class="card card-pad">
+      <h3 class="card-title">3. Asisten Penulisan: Naive Bayes · k-NN · Cosine Similarity · TextRank</h3>
+      <p class="algo-desc">
+        Muncul di editor berita. <b>Kategori</b> ditebak Naive Bayes yang dilatih dari berita terbit.{' '}
+        <b>Tag</b> disarankan dengan k-Nearest Neighbors: 15 berita yang vektor TF-IDF-nya paling mirip, tag mereka dijumlahkan menurut kemiripannya.{' '}
+        <b>Berita ganda</b> diperingatkan bila kemiripan cosine ≥ 60%. <b>Ringkasan</b> dibuat dengan TextRank: kalimat menjadi simpul graf,
+        bobot sisi = kata yang sama, lalu skor kalimat dihitung seperti PageRank (d = 0,85) dan kalimat terpenting diambil.
+      </p>
+      <div class="algo-grid">
+        <div>
+          <p class="sub">Uji saran kategori (20% berita dipisah sebagai data uji)</p>
+          <div class="table-wrap"><table class="mini"><tbody id="cat-metrics"></tbody></table></div>
+        </div>
+        <div>
+          <p class="sub">Kategori terbanyak di data uji</p>
+          <div class="table-wrap"><table class="mini"><thead><tr><th>Kategori</th><th>Presisi</th><th>Recall</th><th>F1</th></tr></thead><tbody id="cat-classes"></tbody></table></div>
+        </div>
+      </div>
+      <form class="try try-col" id="try-assist">
+        <input class="input" id="try-assist-title" placeholder="Judul berita" maxlength="200" />
+        <textarea class="input" id="try-assist-body" rows="5" placeholder="Tempel isi berita (beberapa paragraf) untuk melihat ringkasan, saran kategori & tag, dan cek berita ganda."></textarea>
+        <button class="btn btn-primary btn-sm" type="submit">Jalankan asisten</button>
+      </form>
+      <div class="try-out" id="try-assist-out" hidden></div>
+    </section>
+
+    <!-- 4. Poster -->
+    <section class="card card-pad">
+      <h3 class="card-title">4. Urutan Poster: Thompson Sampling (Multi-Armed Bandit)</h3>
+      <p class="algo-desc">
+        Bila satu posisi berisi beberapa poster, urutannya ditentukan ulang setiap halaman dibuat. Peluang klik (CTR) tiap poster dianggap
+        berdistribusi <b>Beta(α₀ + klik, β₀ + tayang − klik)</b>; satu angka diambil acak dari tiap distribusi lalu poster diurutkan dari yang terbesar.
+        Poster yang terbukti sering diklik lebih sering di depan, tetapi poster baru tetap mendapat giliran.
+        Prior α₀, β₀ = rata-rata CTR semua poster (empirical Bayes). Data: tayang &amp; klik 30 hari terakhir. Carousel tetap memakai urutan yang diatur admin.
+      </p>
+      <div id="ban-list"><p class="muted">Memuat...</p></div>
+    </section>
+  </div>
+</DashboardLayout>
+
+<style is:global>
+  .algo .algo-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-top: 20px; }
+  .algo .tile { background: var(--color-bg-card); border: 1px solid var(--color-border); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; border-top: 3px solid var(--color-accent); }
+  .algo .tile-k { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--color-text-muted); }
+  .algo .tile b { font-size: 22px; font-weight: 800; color: var(--color-text-primary); }
+  .algo .tile small { font-size: 12px; color: var(--color-text-secondary); }
+  .algo .card-title { font-size: 16px; margin-bottom: 8px; }
+  .algo .algo-desc { font-size: 13.5px; line-height: 1.7; color: var(--color-text-secondary); margin: 0 0 8px; max-width: 900px; }
+  .algo .algo-desc a { color: var(--color-accent); font-weight: 600; }
+  .algo .algo-formula { display: inline-block; font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 8px; padding: 6px 10px; margin: 0 0 12px; color: var(--color-text-primary); overflow-wrap: anywhere; }
+  .algo .algo-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin: 8px 0 4px; }
+  @media (max-width: 900px) { .algo .algo-grid { grid-template-columns: 1fr; } }
+  .algo .sub { font-size: 12.5px; font-weight: 700; color: var(--color-text-primary); margin: 0 0 6px; }
+  .algo table.mini th { padding: 8px 10px; font-size: 11px; }
+  .algo table.mini td { padding: 8px 10px; font-size: 13px; }
+  .algo table.matrix td, .algo table.matrix th { text-align: center; }
+  .algo table.matrix td.hit { background: rgba(34, 197, 94, 0.16); font-weight: 800; }
+  .algo table.matrix td.miss { background: rgba(239, 68, 68, 0.1); }
+  .algo .try { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+  .algo .try .input { flex: 1 1 260px; min-width: 0; }
+  .algo .try-col { flex-direction: column; align-items: stretch; }
+  .algo .try-col .btn { align-self: flex-start; }
+  .algo .try-col .input { flex: none; }
+  .algo .try-out { margin-top: 12px; padding: 12px 14px; border: 1px dashed var(--color-border); border-radius: 10px; font-size: 13.5px; color: var(--color-text-primary); display: grid; gap: 8px; }
+  .algo .try-out[hidden] { display: none; }
+  .algo .try-out ol { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+  .algo .try-out a { color: var(--color-accent); }
+  .algo .bar { display: grid; grid-template-columns: 70px 1fr 48px; align-items: center; gap: 8px; font-size: 12.5px; }
+  .algo .bar-track { height: 10px; border-radius: 999px; background: var(--color-surface); overflow: hidden; }
+  .algo .bar-fill { height: 100%; border-radius: 999px; background: var(--color-accent); }
+  .algo .bar-fill.positive { background: #22c55e; }
+  .algo .bar-fill.neutral { background: #94a3b8; }
+  .algo .bar-fill.negative { background: #ef4444; }
+  .algo .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .algo .chip { padding: 3px 10px; border-radius: 999px; border: 1px solid var(--color-border); font-size: 12px; background: var(--color-bg-card); }
+  .algo .feat { font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; color: var(--color-text-muted); overflow-wrap: anywhere; }
+  .algo .ban-place { margin-top: 14px; }
+  .algo .ban-place h4 { margin: 0 0 6px; font-size: 13px; text-transform: capitalize; color: var(--color-text-primary); }
+  .algo .chance { display: flex; align-items: center; gap: 8px; min-width: 140px; }
+  .algo .chance .bar-track { flex: 1; }
+</style>
+
+<script>
+  import { el, getJSON, sendJSON } from '../../lib/client';
+  import { API_BASE } from '../../lib/config';
+
+  const LABEL: Record<string, string> = { positive: 'Positif', neutral: 'Netral', negative: 'Negatif' };
+  const PLACE: Record<string, string> = { header: 'Header', tengah: 'Tengah', kiri: 'Kiri', kanan: 'Kanan', konten: 'Di dalam isi berita', carousel: 'Carousel' };
+  const pct = (x: number, d = 1) => `${((x || 0) * 100).toLocaleString('id-ID', { maximumFractionDigits: d })}%`;
+  const num = (x: number) => Number(x || 0).toLocaleString('id-ID');
+  const make = <K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, cls?: string) => {
+    const n = document.createElement(tag);
+    if (text !== undefined) n.textContent = text;
+    if (cls) n.className = cls;
+    return n;
+  };
+  const row = (...cells: (string | Node)[]) => { const tr = make('tr'); cells.forEach((c) => { const td = make('td'); td.append(c); tr.append(td); }); return tr; };
+
+  function bar(label: string, value: number, cls = '') {
+    const wrap = make('div', undefined, 'bar');
+    const track = make('div', undefined, 'bar-track');
+    const fill = make('div', undefined, `bar-fill ${cls}`);
+    fill.style.width = `${Math.max(0, Math.min(1, value)) * 100}%`;
+    track.append(fill);
+    wrap.append(make('span', label), track, make('span', pct(value, 0)));
+    return wrap;
+  }
+
+  function matrix(ev: any) {
+    const labels: string[] = ev.labels || [];
+    const t = make('table', undefined, 'mini matrix');
+    const head = make('tr');
+    head.append(make('th', 'Asli \\ Tebakan'));
+    labels.forEach((l) => head.append(make('th', LABEL[l] || l)));
+    const thead = make('thead'); thead.append(head);
+    const tbody = make('tbody');
+    labels.forEach((a) => {
+      const tr = make('tr');
+      tr.append(make('th', LABEL[a] || a));
+      labels.forEach((p) => {
+        const n = ev.confusion?.[a]?.[p] || 0;
+        tr.append(make('td', String(n), a === p ? 'hit' : n ? 'miss' : ''));
+      });
+      tbody.append(tr);
+    });
+    t.append(thead, tbody);
+    return t;
+  }
+
+  async function load() {
+    let s: any;
+    try { s = await getJSON('/admin/ai'); } catch { el('ban-list').textContent = 'Gagal memuat data algoritma.'; return; }
+
+    // Ringkasan atas
+    el('t-search').textContent = s.search ? `${num(s.search.docs)} berita` : 'menyiapkan…';
+    el('t-sent').textContent = s.sentiment ? pct(s.sentiment.evaluation.accuracy) : '–';
+    el('t-cat').textContent = s.category?.evaluation ? pct(s.category.evaluation.top3) : 'menyiapkan…';
+    el('t-rec').textContent = s.recommend ? `${num(s.recommend.terms)} kata` : '–';
+    // jumlah poster yang urutannya diatur Thompson Sampling (carousel memakai urutan admin)
+    el('t-ban').textContent = `${(s.banners || []).filter((p: any) => p.thompson).reduce((n: number, p: any) => n + p.banners.length, 0)} poster`;
+
+    if (s.search) el('search-meta').textContent = `Indeks: ${num(s.search.docs)} berita terbit, ${num(s.search.terms)} kata dasar unik, dibangun dalam ${(s.search.buildMs / 1000).toLocaleString('id-ID', { maximumFractionDigits: 1 })} detik (diperbarui otomatis saat ada berita baru).`;
+
+    // Sentimen
+    if (s.sentiment) {
+      const nb = s.sentiment.evaluation, lex = s.sentiment.lexicon;
+      el('sent-compare').replaceChildren(
+        row(`Naive Bayes (${nb.method})`, pct(nb.accuracy), nb.macroF1.toFixed(2)),
+        row(lex.method, pct(lex.accuracy), lex.macroF1.toFixed(2)),
+      );
+      el('sent-meta').textContent = `Data latih: ${s.sentiment.seed} data awal + ${s.sentiment.admin} koreksi admin = ${s.sentiment.total}. Kosakata model: ${num(s.sentiment.vocab)} fitur.`;
+      el('sent-matrix').replaceChildren(matrix(nb));
+    }
+
+    // Kategori
+    if (s.category?.evaluation) {
+      const ev = s.category.evaluation;
+      el('cat-metrics').replaceChildren(
+        row('Data latih / uji', `${num(s.category.train)} / ${num(s.category.test)} berita`),
+        row('Jumlah kategori', num(s.category.classes)),
+        row('Akurasi (tebakan pertama tepat)', pct(ev.accuracy)),
+        row('Akurasi 3 saran teratas', pct(ev.top3)),
+        row('Macro-F1', ev.macroF1.toFixed(2)),
+      );
+      const support = (l: string) => Object.values(ev.confusion?.[l] || {}).reduce((a: number, b: any) => a + Number(b), 0);
+      const top = [...ev.labels].sort((a: string, b: string) => support(b) - support(a)).slice(0, 8);
+      el('cat-classes').replaceChildren(...top.map((l: string) => row(`${l} (${support(l)})`, pct(ev.precision[l] || 0, 0), pct(ev.recall[l] || 0, 0), (ev.f1[l] || 0).toFixed(2))));
+    }
+
+    // Poster
+    const places: any[] = s.banners || [];
+    if (!places.length) { el('ban-list').replaceChildren(make('p', 'Belum ada poster aktif.', 'muted')); return; }
+    el('ban-list').replaceChildren(...places.map((p) => {
+      const box = make('div', undefined, 'ban-place');
+      box.append(make('h4', `${PLACE[p.placement] || p.placement}${p.thompson ? '' : ' (urutan diatur admin)'}`));
+      const t = make('table', undefined, 'mini');
+      const head = make('tr');
+      ['Poster', 'Tayang', 'Klik', 'CTR', 'Perkiraan CTR', 'Peluang terbaik'].forEach((h) => head.append(make('th', h)));
+      const thead = make('thead'); thead.append(head);
+      const tbody = make('tbody');
+      p.banners.forEach((b: any) => {
+        const chance = make('div', undefined, 'chance');
+        const track = make('div', undefined, 'bar-track');
+        const fill = make('div', undefined, 'bar-fill');
+        fill.style.width = `${b.chanceBest * 100}%`;
+        track.append(fill);
+        chance.append(track, make('span', pct(b.chanceBest, 0)));
+        tbody.append(row(b.title || `Poster #${b.id}`, num(b.views), num(b.clicks), pct(b.ctr, 2), pct(b.meanCtr, 2), p.banners.length > 1 ? chance : make('span', '–', 'muted')));
+      });
+      t.append(thead, tbody);
+      const wrap = make('div', undefined, 'table-wrap'); wrap.append(t);
+      box.append(wrap);
+      return box;
+    }));
+  }
+
+  // ---------- Coba langsung ----------
+  el('try-search').addEventListener('submit', async (e: Event) => {
+    e.preventDefault();
+    const q = el('try-search-q').value.trim();
+    if (!q) return;
+    const out = el('try-search-out');
+    out.hidden = false; out.textContent = 'Mencari...';
+    const res = await fetch(`${API_BASE}/news?${new URLSearchParams({ q, limit: '5', lite: '1' })}`).catch(() => null);
+    if (!res?.ok) { out.textContent = 'Gagal mencari.'; return; }
+    const list: any[] = await res.json();
+    const corrected = decodeURIComponent((res.headers.get('X-Search-Corrected') || '').replace(/\+/g, ' '));
+    const info = make('p', `${num(Number(res.headers.get('X-Total-Count') || list.length))} berita ditemukan, diurutkan dari skor BM25 tertinggi${res.headers.get('X-Search-Engine') === 'bm25' ? '' : ' (indeks masih disiapkan, sementara memakai pencocokan biasa)'}.`);
+    const nodes: Node[] = [info];
+    if (corrected) nodes.push(make('p', `Dikoreksi menjadi: "${corrected}"`));
+    const ol = make('ol');
+    list.forEach((n) => { const li = make('li'); const a = make('a', n.title); (a as HTMLAnchorElement).href = `/berita/${n.slug}`; (a as HTMLAnchorElement).target = '_blank'; li.append(a); ol.append(li); });
+    if (list.length) nodes.push(ol);
+    out.replaceChildren(...nodes);
+  });
+
+  el('try-sent').addEventListener('submit', async (e: Event) => {
+    e.preventDefault();
+    const text = el('try-sent-text').value.trim();
+    if (!text) return;
+    const out = el('try-sent-out');
+    out.hidden = false; out.textContent = 'Menganalisis...';
+    const res = await sendJSON('/admin/ai/sentiment', 'POST', { text }).catch(() => null);
+    if (!res?.ok) { out.textContent = 'Gagal menganalisis.'; return; }
+    const d = await res.json();
+    const order = ['positive', 'neutral', 'negative'];
+    const probs: Record<string, number> = {};
+    (d.naiveBayes || []).forEach((p: any) => { probs[p.label] = p.prob; });
+    out.replaceChildren(
+      make('p', `Hasil akhir: ${LABEL[d.final.sentiment]} (skor ${d.final.score})${d.final.is_flagged ? ' · ditandai: mengandung kata kasar' : ''}. Metode kamus kata lama: ${LABEL[d.lexicon.sentiment]}.`),
+      ...order.map((l) => bar(LABEL[l], probs[l] || 0, l)),
+      make('p', `Fitur: ${(d.features || []).join('  ') || '(tidak ada)'}`, 'feat'),
+    );
+  });
+
+  el('try-assist').addEventListener('submit', async (e: Event) => {
+    e.preventDefault();
+    const title = el('try-assist-title').value.trim();
+    const body = el('try-assist-body').value.trim();
+    if (!title && !body) return;
+    const out = el('try-assist-out');
+    out.hidden = false; out.textContent = 'Menjalankan asisten...';
+    const content = body.split(/\n+/).map((p: string) => `<p>${p.replace(/[<>&]/g, (c: string) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' })[c] as string)}</p>`).join('');
+    const res = await sendJSON('/news/assist', 'POST', { title, content, tags: '' }).catch(() => null);
+    if (!res?.ok) { out.textContent = 'Gagal menjalankan asisten.'; return; }
+    const d = await res.json();
+    const chips = (items: string[]) => { const c = make('div', undefined, 'chips'); items.forEach((t) => c.append(make('span', t, 'chip'))); return c; };
+    const nodes: Node[] = [];
+    nodes.push(make('b', 'Ringkasan (TextRank)'), make('p', d.summary || '(isi terlalu pendek untuk diringkas)'));
+    nodes.push(make('b', 'Saran kategori (Naive Bayes)'), chips((d.categories || []).map((c: any, i: number) => `${i + 1}. ${c.name}`)));
+    nodes.push(make('b', 'Saran tag (k-NN)'), chips((d.tags || []).map((t: any) => `${t.tag} · ${t.score.toFixed(2)}`)));
+    const dups: any[] = d.duplicates || [];
+    nodes.push(make('b', 'Berita mirip (cosine ≥ 60%)'));
+    if (dups.length) {
+      const ol = make('ol');
+      dups.forEach((x) => { const li = make('li'); const a = make('a', `${x.title} — ${pct(x.similarity, 0)}`); (a as HTMLAnchorElement).href = `/berita/${x.slug}`; (a as HTMLAnchorElement).target = '_blank'; li.append(a); ol.append(li); });
+      nodes.push(ol);
+    } else nodes.push(make('p', 'Tidak ada berita yang mirip.', 'muted'));
+    out.replaceChildren(...nodes);
+  });
+
+  el('algo-refresh').addEventListener('click', load);
+  load();
+</script>

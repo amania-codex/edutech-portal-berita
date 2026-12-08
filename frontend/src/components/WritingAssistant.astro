@@ -1,0 +1,211 @@
+---
+// Asisten penulisan di editor berita (tulis baru & ubah). Saran muncul otomatis saat menulis:
+//  - berita mirip yang sudah terbit (cosine similarity TF-IDF) → cegah berita ganda
+//  - saran kategori (Naive Bayes, dilatih dari berita terbit)
+//  - saran tag (k-Nearest Neighbors: tag dari berita yang paling mirip)
+//  - ringkasan otomatis (TextRank) untuk kolom Ringkasan
+// Perhitungannya di backend: POST /api/news/assist.
+---
+
+<div class="wa-card" id="writing-assistant">
+  <div class="wa-head">
+    <span class="wa-title"><span aria-hidden="true">✦</span> Asisten Penulisan</span>
+    <button type="button" class="wa-refresh" id="wa-refresh" title="Analisis ulang naskah" aria-label="Analisis ulang naskah">↻</button>
+  </div>
+  <p class="wa-status" id="wa-status">Tulis judul dan isi; saran muncul otomatis.</p>
+
+  <div class="wa-dup" id="wa-dup" hidden>
+    <b>Mirip berita yang sudah terbit</b>
+    <ul id="wa-dup-list"></ul>
+    <p class="wa-note">Pastikan ini bukan berita ganda.</p>
+  </div>
+
+  <div class="wa-group" id="wa-cat-group" hidden>
+    <span class="wa-label">Saran kategori</span>
+    <div class="wa-chips" id="wa-cats"></div>
+  </div>
+
+  <div class="wa-group" id="wa-tag-group" hidden>
+    <span class="wa-label">Saran tag <small>(klik untuk menambah)</small></span>
+    <div class="wa-chips" id="wa-tags"></div>
+  </div>
+
+  <div class="wa-group">
+    <label class="wa-label" for="excerpt">Ringkasan <small>(cuplikan di daftar berita)</small></label>
+    <textarea id="excerpt" class="wa-textarea" rows="4" maxlength="400" placeholder="Kosongkan agar diambil otomatis dari awal isi berita."></textarea>
+    <div class="wa-row">
+      <button type="button" class="wa-btn" id="wa-summary" disabled>Buat ringkasan otomatis</button>
+      <span class="wa-count" id="wa-count">0/400</span>
+    </div>
+  </div>
+
+  <p class="wa-foot" id="wa-foot">Ringkasan: TextRank · Kategori: Naive Bayes · Tag: k-NN · Berita mirip: cosine similarity</p>
+</div>
+
+<style is:global>
+  .wa-card { margin: 12px 12px 4px; padding: 12px; border: 1px solid var(--color-border); border-radius: 10px; background: linear-gradient(180deg, rgba(249, 115, 22, 0.06), transparent 70%); display: flex; flex-direction: column; gap: 10px; }
+  .wa-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .wa-title { font-size: 13px; font-weight: 800; color: var(--color-text-primary); }
+  .wa-title span { color: var(--color-accent); }
+  .wa-refresh { border: 1px solid var(--color-border); background: var(--color-bg-card); color: var(--color-text-secondary); border-radius: 6px; width: 28px; height: 28px; cursor: pointer; font-size: 15px; line-height: 1; }
+  .wa-refresh:hover { color: var(--color-accent); border-color: var(--color-accent); }
+  .wa-status { margin: 0; font-size: 11.5px; color: var(--color-text-muted); }
+  .wa-dup { padding: 8px 10px; border-radius: 8px; border: 1px solid #fca5a5; background: rgba(220, 38, 38, 0.06); font-size: 12px; color: var(--color-text-primary); }
+  .wa-dup[hidden], .wa-group[hidden] { display: none; }
+  .wa-dup ul { margin: 6px 0 4px; padding-left: 16px; display: grid; gap: 4px; }
+  .wa-dup a { color: #dc2626; font-weight: 600; text-decoration: none; }
+  .wa-dup a:hover { text-decoration: underline; }
+  .wa-dup .wa-sim { color: var(--color-text-muted); font-weight: 400; }
+  .wa-note { margin: 0; font-size: 11px; color: var(--color-text-muted); }
+  .wa-group { display: flex; flex-direction: column; gap: 6px; }
+  .wa-label { font-size: 11.5px; font-weight: 700; color: var(--color-text-secondary); }
+  .wa-label small { font-weight: 400; color: var(--color-text-muted); }
+  .wa-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .wa-chip { border: 1px solid var(--color-border); background: var(--color-bg-card); color: var(--color-text-primary); border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 600; cursor: pointer; font-family: inherit; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wa-chip:hover { border-color: var(--color-accent); color: var(--color-accent); }
+  .wa-chip.is-on { background: var(--color-accent); border-color: var(--color-accent); color: #fff; }
+  .wa-chip .wa-best { font-size: 10px; opacity: 0.8; margin-left: 4px; }
+  .wa-textarea { width: 100%; box-sizing: border-box; resize: vertical; min-height: 76px; padding: 8px 10px; border: 1.5px solid var(--color-border); border-radius: 8px; background: var(--color-bg-card); color: var(--color-text-primary); font: 12.5px/1.5 var(--font-sans); outline: none; }
+  .wa-textarea:focus { border-color: var(--color-accent); }
+  .wa-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .wa-btn { border: 1px solid var(--color-accent); background: transparent; color: var(--color-accent); border-radius: 7px; padding: 6px 10px; font-size: 12px; font-weight: 700; cursor: pointer; font-family: inherit; }
+  .wa-btn:hover:not(:disabled) { background: var(--color-accent); color: #fff; }
+  .wa-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .wa-count { font-size: 11px; color: var(--color-text-muted); }
+  .wa-foot { margin: 0; font-size: 10.5px; line-height: 1.5; color: var(--color-text-muted); }
+</style>
+
+<script>
+  import { API_BASE } from '../lib/config';
+
+  const $ = (id: string) => document.getElementById(id) as any;
+  const titleEl = $('post-title') as HTMLElement | null;
+  const blocks = $('blocks-container') as HTMLElement | null;
+  const tagsEl = $('tags') as HTMLInputElement | null;
+  const catEl = $('category') as HTMLSelectElement | null;
+  const excerptEl = $('excerpt') as HTMLTextAreaElement;
+  const articleId = Number(new URLSearchParams(location.search).get('id')) || 0;
+  let lastKey = '';
+  let summary = '';
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let running = false;
+
+  const status = (text: string) => { $('wa-status').textContent = text; };
+  const count = () => { $('wa-count').textContent = `${excerptEl.value.length}/400`; };
+
+  // Isi naskah: hanya bagian yang bisa diketik (bukan tombol/toolbar blok)
+  function contentHtml() {
+    if (!blocks) return '';
+    return [...blocks.querySelectorAll<HTMLElement>('[contenteditable="true"]')].map((e) => `<p>${e.innerHTML}</p>`).join('');
+  }
+
+  const tagList = () => (tagsEl?.value || '').split(',').map((t) => t.trim()).filter(Boolean);
+
+  function chip(text: string, onClick: () => void, extra?: string) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'wa-chip';
+    b.textContent = text;
+    b.title = text;
+    if (extra) { const s = document.createElement('span'); s.className = 'wa-best'; s.textContent = extra; b.append(s); }
+    b.addEventListener('click', onClick);
+    return b;
+  }
+
+  function render(d: any) {
+    // Berita mirip
+    const dups: any[] = d.duplicates || [];
+    $('wa-dup').hidden = dups.length === 0;
+    $('wa-dup-list').replaceChildren(...dups.map((x) => {
+      const li = document.createElement('li');
+      const a = document.createElement('a');
+      a.href = `/berita/${x.slug}`; a.target = '_blank'; a.rel = 'noopener'; a.textContent = x.title;
+      const s = document.createElement('span'); s.className = 'wa-sim'; s.textContent = ` — ${Math.round(x.similarity * 100)}% mirip`;
+      li.append(a, s);
+      return li;
+    }));
+
+    // Kategori
+    const cats: any[] = d.categories || [];
+    $('wa-cat-group').hidden = cats.length === 0;
+    $('wa-cats').replaceChildren(...cats.map((c, i) => {
+      const b = chip(c.name, () => {
+        if (!catEl) return;
+        catEl.value = c.name;
+        catEl.dispatchEvent(new Event('change', { bubbles: true }));
+        render(d);
+      }, i === 0 ? 'paling cocok' : undefined);
+      if (catEl?.value === c.name) b.classList.add('is-on');
+      return b;
+    }));
+
+    // Tag
+    const have = new Set(tagList().map((t) => t.toLowerCase()));
+    const tags: any[] = (d.tags || []).filter((t: any) => !have.has(String(t.tag).toLowerCase()));
+    $('wa-tag-group').hidden = tags.length === 0;
+    $('wa-tags').replaceChildren(...tags.map((t) => chip(`+ ${t.tag}`, () => {
+      if (!tagsEl) return;
+      tagsEl.value = [...tagList(), t.tag].join(', ');
+      tagsEl.dispatchEvent(new Event('input', { bubbles: true }));
+      render(d);
+    })));
+
+    // Ringkasan
+    summary = d.summary || '';
+    $('wa-summary').disabled = !summary;
+
+    const acc = d.categoryAccuracy;
+    if (acc) $('wa-foot').textContent = `Ringkasan: TextRank · Kategori: Naive Bayes (tepat di 3 saran teratas ${Math.round(acc.top3 * 100)}% dari ${acc.tested} berita uji) · Tag: k-NN · Berita mirip: cosine similarity`;
+  }
+
+  async function analyze(force = false) {
+    if (!titleEl || running) return;
+    const title = (titleEl.textContent || '').trim();
+    const content = contentHtml();
+    const plainLen = content.replace(/<[^>]+>/g, '').trim().length;
+    const key = `${title}\u0000${content}\u0000${tagsEl?.value || ''}`;
+    if (!force && key === lastKey) return;
+    if (!title && plainLen < 40) { status('Tulis judul dan isi; saran muncul otomatis.'); return; }
+    lastKey = key;
+    running = true;
+    status('Menganalisis naskah...');
+    try {
+      const res = await fetch(`${API_BASE}/news/assist`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title, content, tags: tagsEl?.value || '', excludeId: articleId }),
+      });
+      if (!res.ok) throw new Error(String(res.status));
+      render(await res.json());
+      status(`Diperbarui ${new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}.`);
+    } catch {
+      lastKey = '';
+      status('Asisten belum bisa dihubungi. Coba tombol ↻.');
+    } finally {
+      running = false;
+    }
+  }
+
+  const schedule = () => { clearTimeout(timer); timer = setTimeout(() => analyze(), 1500); };
+  titleEl?.addEventListener('input', schedule);
+  blocks?.addEventListener('input', schedule);
+  tagsEl?.addEventListener('change', schedule);
+  catEl?.addEventListener('change', () => { lastKey = ''; });
+  // Halaman ubah memuat isi berita sesudah halaman tampil → analisis begitu isinya masuk
+  if (blocks) new MutationObserver(schedule).observe(blocks, { childList: true });
+  $('wa-refresh').addEventListener('click', () => analyze(true));
+
+  $('wa-summary').addEventListener('click', () => {
+    if (!summary) return;
+    excerptEl.value = summary.slice(0, 400);
+    excerptEl.dataset.dirty = '1';
+    count();
+    excerptEl.focus();
+  });
+  excerptEl.addEventListener('input', () => { excerptEl.dataset.dirty = '1'; count(); });
+  // nilai ringkasan diisi halaman ubah → perbarui penghitung
+  new MutationObserver(count).observe(excerptEl, { attributes: true, attributeFilter: ['data-loaded'] });
+  count();
+  schedule();
+</script>

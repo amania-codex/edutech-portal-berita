@@ -95,6 +95,10 @@ const { title = 'Dashboard', activeMenu = '', roles = ['admin'] } = Astro.props;
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
             Analisis Komentar
           </a>
+          <a href="/dashboard/algoritma" data-roles="admin" hidden class={`sidebar-link ${activeMenu === 'algoritma' ? 'active' : ''}`}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l2.4 4.9 5.4.8-3.9 3.8.9 5.4L12 14.4 7.2 16.9l.9-5.4L4.2 7.7l5.4-.8z"/><path d="M5 21h14"/></svg>
+            Algoritma
+          </a>
         </div>
 
         <div class="nav-section">

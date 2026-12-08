@@ -12,6 +12,8 @@ type Comment struct {
 	Sentiment      string  `json:"sentiment" gorm:"type:varchar(20);default:'neutral'"`
 	SentimentScore float64 `json:"sentiment_score" gorm:"default:0"`
 	IsFlagged      bool    `json:"is_flagged" gorm:"default:false"`
+	// Label sentimen hasil koreksi admin ("" = belum dikoreksi). Dipakai sebagai data latih Naive Bayes.
+	SentimentLabel string  `json:"sentiment_label" gorm:"type:varchar(20);not null;default:''"`
 
 	ParentID       *uint   `json:"parent_id" gorm:"index"` // Untuk fitur reply
 	LikeCount      int     `json:"like_count" gorm:"default:0"`

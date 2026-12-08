@@ -92,7 +92,7 @@ func newsQueryFilters(c *fiber.Ctx, q *gorm.DB) *gorm.DB {
 	if tag != "" {
 		q = q.Where("CONCAT(',', REPLACE(tags, ', ', ','), ',') LIKE ?", "%,"+tag+",%")
 	}
-	if search != "" {
+	if search != "" && c.Locals("bm25") != true {
 		like := "%" + search + "%"
 		q = q.Where("(title LIKE ? OR tags LIKE ? OR excerpt LIKE ?)", like, like, like)
 	}
@@ -141,6 +141,14 @@ func GetNews(c *fiber.Ctx) error {
 	offset := c.QueryInt("offset", 0)
 	if page := c.QueryInt("page", 0); page > 1 {
 		offset = (page - 1) * limit
+	}
+
+	// Pencarian pengunjung (hanya berita terbit): urut relevansi BM25 + koreksi salah ketik.
+	// Pencarian staf di dashboard (status=…, termasuk draf) tetap memakai pencocokan teks biasa.
+	if search := strings.TrimSpace(c.Query("q")); search != "" && (c.Query("status") == "" || staffClaims(c) == nil) {
+		if res, snap, ok := rankedSearch(search); ok {
+			return searchNewsRanked(c, res, snap, limit, offset)
+		}
 	}
 
 	base := newsQueryFilters(c, database.DB.Model(&models.Article{}))

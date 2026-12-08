@@ -19,35 +19,16 @@ import (
 
 	"news-portal-backend/database"
 	"news-portal-backend/models"
+	"news-portal-backend/nlp"
 )
 
-// Kata umum Bahasa Indonesia (dan beberapa kata khas berita) yang tidak membedakan topik
-var stopwords = func() map[string]bool {
-	m := map[string]bool{}
-	for _, w := range strings.Fields(`ada adalah adanya agar akan akhir akhirnya aku anda antara apa apabila apakah atas atau
-		bagai bagaimana bagi bahkan bahwa baik banyak baru bawah beberapa begini begitu belum benar berada berbagai
-		berikut beserta besar bila bisa boleh bukan cara cukup dalam dan dapat dari daripada demikian dengan depan di dia
-		diri dua harus hingga ia ialah ini itu jadi jangan jika juga jumlah kali kami kamu kan karena kata ke kecil kedua
-		kembali kemudian kepada ketika kini kita lagi lain lalu lama lebih maka mana masih masing melalui memang menjadi
-		menurut mereka merupakan mulai mungkin namun oleh pada padahal paling para pernah pertama pula pun saat saja
-		salah sama sambil sampai sangat satu saya sebab sebagai sebagian sebelum sebuah secara sedang sehingga sejak
-		seluruh semua sendiri seorang seperti sering serta setelah setiap sudah supaya tak tanpa tapi telah tentang
-		tersebut tetap tetapi tiga tidak tiap untuk waktu yaitu yakni yang hal tahun hari bulan pukul tanggal minggu
-		senin selasa rabu kamis jumat sabtu januari februari maret april mei juni juli agustus september oktober november
-		desember edukator kata ujar ungkap jelas menyampaikan mengatakan disampaikan dikatakan foto kegiatan acara
-		pihak kami beliau juga sudah akan lebih bersama dalam serta melalui sangat dilakukan diharapkan berharap
-		mengikuti diikuti hadir dihadiri yaitu antara lain berbagai sejumlah sekitar hanya masih belum agar oleh dirinya`) {
-		m[w] = true
-	}
-	return m
-}()
 
 // tokens: kata huruf kecil, minimal 3 huruf, bukan angka murni, bukan kata umum
 func tokens(text string) []string {
 	words := strings.FieldsFunc(strings.ToLower(text), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
 	out := words[:0]
 	for _, w := range words {
-		if len([]rune(w)) < 3 || stopwords[w] {
+		if len([]rune(w)) < 3 || nlp.IsStopword(w) {
 			continue
 		}
 		digits := true
@@ -67,6 +48,7 @@ func tokens(text string) []string {
 // recDoc — bahan mentah satu berita untuk indeks
 type recDoc struct {
 	ID       uint
+	Slug     string
 	Title    string
 	Tags     string
 	Category string
@@ -85,6 +67,11 @@ type recIndex struct {
 	postings map[int][]posting        // kata → berita yang memuatnya
 	docs     map[uint]recDoc          // tanpa Body
 	maxViews int
+	// untuk mengubah naskah baru (belum terbit) menjadi vektor: kata → nomor, jumlah berita per kata
+	terms       map[string]int
+	df          map[int]int
+	n           float64
+	commonLimit float64
 }
 
 const (
@@ -100,6 +87,7 @@ func buildIndex(raw []recDoc) *recIndex {
 	df := map[int]int{}
 	add := func(m map[int]float64, text string, weight float64) {
 		for _, t := range tokens(text) {
+			t = nlp.Stem(t) // "menggalang" & "galang" dianggap kata yang sama
 			id, ok := terms[t]
 			if !ok {
 				id = len(terms)
@@ -131,6 +119,7 @@ func buildIndex(raw []recDoc) *recIndex {
 	n := float64(len(raw))
 	// Batas "terlalu umum": 15% berita, tetapi minimal 20 berita agar situs yang masih kecil tetap jalan
 	commonLimit := math.Max(maxDocFreq*n, 20)
+	idx.terms, idx.df, idx.n, idx.commonLimit = terms, df, n, commonLimit
 	for id, m := range tf {
 		type tw struct {
 			t int
@@ -164,6 +153,55 @@ func buildIndex(raw []recDoc) *recIndex {
 		idx.vecs[id] = vec
 	}
 	return idx
+}
+
+// vectorize mengubah naskah (mis. yang sedang ditulis) menjadi vektor TF-IDF dengan bobot yang sama
+// seperti saat indeks dibangun, sehingga bisa dibandingkan dengan semua berita terbit.
+func (idx *recIndex) vectorize(title, tags, category, body string) map[int]float64 {
+	m := map[int]float64{}
+	add := func(text string, weight float64) {
+		for _, t := range tokens(text) {
+			if id, ok := idx.terms[nlp.Stem(t)]; ok {
+				m[id] += weight
+			}
+		}
+	}
+	words := strings.Fields(plainText(body))
+	if len(words) > bodyWords {
+		words = words[:bodyWords]
+	}
+	add(title, 3)
+	add(strings.ReplaceAll(tags, ",", " "), 3)
+	add(category, 2)
+	add(strings.Join(words, " "), 1)
+	type tw struct {
+		t int
+		w float64
+	}
+	list := make([]tw, 0, len(m))
+	for t, f := range m {
+		// sama seperti indeks: kata yang hanya ada di satu berita tidak menghubungkan apa pun
+		if d := idx.df[t]; d >= 2 && float64(d) <= idx.commonLimit {
+			list = append(list, tw{t, (1 + math.Log(f)) * math.Log(idx.n/float64(d))})
+		}
+	}
+	sort.Slice(list, func(i, j int) bool { return list[i].w > list[j].w })
+	if len(list) > maxTermsPerDoc {
+		list = list[:maxTermsPerDoc]
+	}
+	var norm float64
+	for _, x := range list {
+		norm += x.w * x.w
+	}
+	vec := make(map[int]float64, len(list))
+	if norm == 0 {
+		return vec
+	}
+	norm = math.Sqrt(norm)
+	for _, x := range list {
+		vec[x.t] = x.w / norm
+	}
+	return vec
 }
 
 // scoreVec: kemiripan vektor q dengan semua berita (lewat indeks terbalik)
@@ -208,20 +246,23 @@ func currentIndex() *recIndex {
 
 // rebuildRecommender membaca semua berita terbit lalu membangun indeks baru.
 func rebuildRecommender() {
+	snapshot := time.Now()
 	var rows []models.Article
-	if err := database.DB.Select("id", "title", "tags", "category", "content", "created_at", "view_count").
+	if err := database.DB.Select("id", "slug", "title", "tags", "category", "content", "created_at", "view_count").
 		Where("is_published = ?", true).Find(&rows).Error; err != nil {
 		log.Println("Rekomendasi: gagal membaca berita:", err)
 		return
 	}
 	raw := make([]recDoc, len(rows))
 	for i, a := range rows {
-		raw[i] = recDoc{ID: a.ID, Title: a.Title, Tags: a.Tags, Category: a.Category, Body: a.Content, Created: a.CreatedAt, Views: a.ViewCount}
+		raw[i] = recDoc{ID: a.ID, Slug: a.Slug, Title: a.Title, Tags: a.Tags, Category: a.Category, Body: a.Content, Created: a.CreatedAt, Views: a.ViewCount}
 	}
 	idx := buildIndex(raw)
 	recMu.Lock()
 	recIdx = idx
 	recMu.Unlock()
+	// sesudah indeks rekomendasi: begitu berita bisa dicari, cek berita ganda juga sudah mengenalnya
+	buildTextModels(rows, snapshot) // indeks pencarian BM25 + Naive Bayes kategori (ai_engine.go)
 }
 
 // RunRecommender membangun indeks saat backend menyala, lalu memperbaruinya bila ada perubahan
@@ -232,6 +273,7 @@ func RunRecommender() {
 			log.Println("Rekomendasi berhenti:", r)
 		}
 	}()
+	trainSentiment() // Naive Bayes komentar (ai_engine.go)
 	start := time.Now()
 	rebuildRecommender()
 	if idx := currentIndex(); idx != nil {

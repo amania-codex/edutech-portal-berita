@@ -640,6 +640,90 @@ check('kontributor: belum tampil di situs', (await call('GET', `/api/news/slug/$
   if (r.data.id) await call('DELETE', `/api/admin/users/${r.data.id}`, { cookie: admin });
   if (tn.ID) await call('DELETE', `/api/news/${tn.ID}`, { cookie: admin });
 }
+
+// ---------- algoritma: pencarian BM25, asisten penulisan, Naive Bayes komentar ----------
+{
+  // kata unik (huruf saja) per uji, agar hasil tidak tercampur data uji sebelumnya
+  const uniq = 'zr' + [...String(run)].map((d) => 'abcdefghij'[d]).join('');
+  const body = `<p>Dinas pendidikan menggelar pelatihan robotika ${uniq} untuk guru sekolah dasar di Purbalingga. Pelatihan berlangsung tiga hari di aula kabupaten.</p>` +
+    `<p>Peserta pelatihan ${uniq} belajar merakit robot sederhana dan menyusun materi pembelajaran. Cuaca hari itu cerah.</p>` +
+    `<p>Kepala dinas berharap pelatihan robotika ${uniq} meningkatkan kualitas pembelajaran sains di sekolah.</p>`;
+  r = await call('POST', '/api/news', { cookie: penA.cookie, body: { title: `Pelatihan Robotika ${uniq} untuk Guru`, content: body, category: catName, tags: `robotika, ${uniq}`, status: 'published' } });
+  const ai = r.data.data || {};
+  check('algoritma: berita uji terbit', r.status === 201 && ai.status === 'published', r.data);
+  // sebelum indeks diperbarui pun berita baru sudah bisa dicari (dicocokkan langsung)
+  r = await call('GET', `/api/news?q=${uniq}&lite=1`);
+  check('cari: berita baru langsung bisa dicari', r.headers.get('x-search-engine') === 'bm25' && r.data.some?.((a) => a.ID === ai.ID), r.data);
+  // indeks pencarian dibangun ulang di latar belakang (paling cepat tiap 10 detik);
+  // "melatih" hanya cocok lewat stemming (pelatihan → latih), jadi ini menunggu indeks BM25
+  let found = false;
+  for (let i = 0; i < 40 && !found; i++) {
+    r = await call('GET', `/api/news?q=${encodeURIComponent(`melatih ${uniq}`)}&lite=1`);
+    found = r.headers.get('x-search-engine') === 'bm25' && r.data.some?.((a) => a.ID === ai.ID);
+    if (!found) await new Promise((res) => setTimeout(res, 1000));
+  }
+  check('cari: berita baru masuk indeks BM25; stemming ("melatih" menemukan "pelatihan")', found, r.data);
+  const typo = uniq.slice(0, 4) + uniq.slice(5); // satu huruf hilang
+  r = await call('GET', `/api/news?q=${typo}&lite=1`);
+  check('cari: salah ketik dikoreksi otomatis', decodeURIComponent(r.headers.get('x-search-corrected') || '') === uniq && r.data.some?.((a) => a.ID === ai.ID), [typo, r.headers.get('x-search-corrected')]);
+  r = await call('GET', `/api/news?q=${uniq}&tag=tidak-ada-${run}&lite=1`);
+  check('cari: filter tag tetap berlaku', r.status === 200 && r.data.length === 0 && r.headers.get('x-total-count') === '0', r.data);
+  r = await call('GET', `/api/news?q=${uniq}&status=all`, { cookie: admin });
+  check('cari staf (draf ikut) tetap pencocokan teks', r.status === 200 && !r.headers.get('x-search-engine') && r.data.some((a) => a.ID === ai.ID));
+
+  // Asisten penulisan
+  check('asisten: tanpa masuk ditolak', (await call('POST', '/api/news/assist', { body: { title: 'x', content: 'y' } })).status === 401);
+  check('asisten: pembaca ditolak', (await call('POST', '/api/news/assist', { cookie: user, body: { title: 'x', content: 'y' } })).status === 403);
+  r = await call('POST', '/api/news/assist', { cookie: penA.cookie, body: { title: `Pelatihan Robotika ${uniq} untuk Guru`, content: body, tags: '' } });
+  const asst = r.data || {};
+  check('asisten: ringkasan TextRank dari kalimat isi (tanpa kalimat cuaca)', r.status === 200 && asst.summary.includes(uniq) && !asst.summary.includes('Cuaca') && asst.summary.length <= 260, asst.summary);
+  check('asisten: saran kategori (Naive Bayes) dari kategori yang ada', Array.isArray(asst.categories) && asst.categories.length >= 1 && asst.categories.every((c) => typeof c.name === 'string' && c.prob >= 0 && c.prob <= 1), asst.categories);
+  check('asisten: berita ganda terdeteksi (cosine)', asst.duplicates?.some((d) => d.id === ai.ID && d.similarity >= 0.6), asst.duplicates);
+  check('asisten: saran tag dari berita mirip (k-NN)', asst.tags?.some((t) => t.tag.toLowerCase() === uniq), asst.tags);
+  r = await call('POST', '/api/news/assist', { cookie: penA.cookie, body: { title: `Pelatihan Robotika ${uniq} untuk Guru`, content: body, tags: uniq, excludeId: ai.ID } });
+  check('asisten: berita yang sedang diubah tidak dianggap ganda; tag yang sudah ada tidak disarankan', !r.data.duplicates?.some((d) => d.id === ai.ID) && !r.data.tags?.some((t) => t.tag.toLowerCase() === uniq), r.data);
+  r = await call('POST', '/api/news/assist', { cookie: penA.cookie, body: { title: '', content: '' } });
+  check('asisten: naskah kosong → tanpa saran', r.status === 200 && r.data.summary === '' && r.data.categories.length === 0);
+
+  // Ringkasan buatan penulis tersimpan
+  r = await call('PUT', `/api/news/${ai.ID}`, { cookie: penA.cookie, body: { title: `Pelatihan Robotika ${uniq} untuk Guru`, content: body, category: catName, tags: `robotika, ${uniq}`, status: 'published', excerpt: asst.summary } });
+  check('asisten: ringkasan otomatis tersimpan sebagai ringkasan berita', r.status === 200 && r.data.data?.excerpt === asst.summary, r.data.data?.excerpt);
+
+  // Naive Bayes komentar + koreksi admin
+  r = await call('POST', '/api/comments', { cookie: user, body: { news_id: ai.ID, content: 'Terima kasih, pelatihannya sangat bermanfaat' } });
+  const ncm = r.data.data || {};
+  const aiComments = [ncm.ID];
+  check('sentimen (Naive Bayes): komentar positif', r.status === 201 && ncm.sentiment === 'positive' && ncm.sentiment_score > 0, ncm);
+  r = await call('POST', '/api/comments', { cookie: user, body: { news_id: ai.ID, content: 'Kapan pendaftaran pelatihannya dibuka?' } });
+  check('sentimen: pertanyaan → netral', r.data.data?.sentiment === 'neutral', r.data.data);
+  aiComments.push(r.data.data?.ID);
+  r = await call('POST', '/api/comments', { cookie: user, body: { news_id: ai.ID, content: 'Pelatihannya tidak bermanfaat dan mengecewakan' } });
+  check('sentimen: negasi & kata negatif → negatif', r.data.data?.sentiment === 'negative', r.data.data);
+  aiComments.push(r.data.data?.ID);
+  check('label komentar: hanya admin', (await call('PUT', `/api/admin/comments/${ncm.ID}/label`, { cookie: penA.cookie, body: { label: 'negative' } })).status === 403);
+  check('label komentar: label tak dikenal ditolak', (await call('PUT', `/api/admin/comments/${ncm.ID}/label`, { cookie: admin, body: { label: 'marah' } })).status === 400);
+  const before = (await call('GET', '/api/admin/ai', { cookie: admin })).data.sentiment?.admin ?? -1;
+  r = await call('PUT', `/api/admin/comments/${ncm.ID}/label`, { cookie: admin, body: { label: 'neutral' } });
+  check('label komentar: koreksi admin tersimpan', r.status === 200 && r.data.sentiment === 'neutral' && r.data.sentiment_label === 'neutral', r.data);
+  const st = (await call('GET', '/api/admin/ai', { cookie: admin })).data;
+  check('label komentar: koreksi menjadi data latih (model dilatih ulang)', st.sentiment?.admin === before + 1, [before, st.sentiment?.admin]);
+  check('komentar: label koreksi terlihat admin', (await call('GET', '/api/comments', { cookie: admin })).data.some((x) => x.ID === ncm.ID && x.sentiment_label === 'neutral' && x.sentiment === 'neutral'));
+  r = await call('PUT', `/api/admin/comments/${ncm.ID}/label`, { cookie: admin, body: { label: '' } });
+  check('label komentar: batalkan koreksi → dinilai ulang model', r.status === 200 && r.data.sentiment === 'positive' && r.data.sentiment_label === '', r.data);
+  r = await call('POST', '/api/admin/comments/reanalyze', { cookie: admin });
+  check('analisis ulang semua komentar', r.status === 200 && r.data.total >= 3 && r.data.changed >= 0, r.data);
+  check('analisis ulang: hanya admin', (await call('POST', '/api/admin/comments/reanalyze', { cookie: penA.cookie })).status === 403);
+
+  // Halaman Algoritma
+  check('algoritma: ringkasan hanya admin', (await call('GET', '/api/admin/ai', { cookie: penA.cookie })).status === 403);
+  check('algoritma: status lengkap', !!st.search?.docs && !!st.recommend && st.sentiment?.evaluation?.accuracy > 0 && st.sentiment?.lexicon && Array.isArray(st.banners), Object.keys(st));
+  r = await call('POST', '/api/admin/ai/sentiment', { cookie: admin, body: { text: 'Programnya bagus sekali, terima kasih' } });
+  check('algoritma: coba sentimen', r.status === 200 && r.data.final.sentiment === 'positive' && r.data.naiveBayes.length === 3 && Math.abs(r.data.naiveBayes.reduce((a, p) => a + p.prob, 0) - 1) < 1e-6, r.data);
+  check('algoritma: coba sentimen kosong ditolak', (await call('POST', '/api/admin/ai/sentiment', { cookie: admin, body: { text: ' ' } })).status === 400);
+  // bersihkan: komentar uji tidak boleh tertinggal di Analisis Komentar (uji browser memakai teks serupa)
+  for (const id of aiComments.filter(Boolean)) await call('DELETE', `/api/comments/${id}`, { cookie: admin });
+  await call('DELETE', `/api/news/${ai.ID}`, { cookie: admin });
+}
 check('kontributor: terlihat di dashboard sendiri', (await call('GET', '/api/news?status=review&limit=100', { cookie: kon.cookie })).data.some((a) => a.ID === kn.ID));
 check('editor: daftar menunggu persetujuan', (await call('GET', '/api/news?status=review&limit=100', { cookie: edt.cookie })).data.some((a) => a.ID === kn.ID));
 check('ringkasan: jumlah menunggu persetujuan', (await call('GET', '/api/admin/stats', { cookie: admin })).data.news.review >= 1);

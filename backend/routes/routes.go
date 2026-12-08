@@ -137,6 +137,13 @@ func Setup(app *fiber.App) {
 	api.Post("/comments", limiter.New(limiter.Config{Max: 10, Expiration: 1 * time.Minute}), middleware.Protected(), handlers.CreateComment)
 	api.Post("/comments/:id<int>/like", middleware.Protected(), handlers.LikeComment)
 	api.Delete("/comments/:id<int>", middleware.Protected(), middleware.AdminOnly(), handlers.DeleteComment)
+	api.Put("/admin/comments/:id<int>/label", middleware.Protected(), middleware.AdminOnly(), handlers.LabelComment)
+	api.Post("/admin/comments/reanalyze", middleware.Protected(), middleware.AdminOnly(), handlers.ReanalyzeComments)
+
+	// Algoritma: ringkasan & uji coba (admin), asisten penulisan (staf)
+	api.Get("/admin/ai", middleware.Protected(), middleware.AdminOnly(), handlers.GetAIStatus)
+	api.Post("/admin/ai/sentiment", middleware.Protected(), middleware.AdminOnly(), handlers.TrySentiment)
+	api.Post("/news/assist", limiter.New(limiter.Config{Max: 60, Expiration: 1 * time.Minute}), middleware.Protected(), middleware.StaffOnly(), handlers.AssistNews)
 
 	// User dashboard routes
 	api.Get("/user/history", middleware.Protected(), handlers.GetReadingHistory)

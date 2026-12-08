@@ -73,7 +73,7 @@ func CreateComment(c *fiber.Ctx) error {
 		}
 	}
 
-	analysis := AnalyzeSentiment(input.Content)
+	analysis := AnalyzeComment(input.Content) // Naive Bayes (lihat ai_engine.go)
 
 	comment := models.Comment{
 		NewsID:         input.NewsID,

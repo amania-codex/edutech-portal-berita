@@ -31,6 +31,7 @@ const [trendingNews, carouselAds, sideAds] = await Promise.all([getTrending(), b
         </div>
         <h1 class="category-page-title" id="searchTitle">Pencarian Berita</h1>
         <p class="category-count" id="searchCount" aria-live="polite">Ketik kata kunci untuk mencari berita.</p>
+        <p class="search-corrected" id="searchCorrected" hidden></p>
       </div>
     </div>
   </div>
@@ -105,6 +106,8 @@ const [trendingNews, carouselAds, sideAds] = await Promise.all([getTrending(), b
   .search-form button, .load-more { padding: var(--space-3) var(--space-5); border: 0; border-radius: var(--radius-md); background: #c2560c; color: white; font: inherit; font-weight: 600; cursor: pointer; }
   .load-more { display: block; margin: var(--space-8) auto 0; }
   .load-more[hidden], .empty-category[hidden] { display: none; }
+  .search-corrected { margin: 6px 0 0; font-size: 14px; color: var(--color-text-secondary); }
+  .search-corrected :global(a) { color: var(--color-accent); font-weight: 700; font-style: italic; }
 </style>
 
 <script>
@@ -152,6 +155,16 @@ const [trendingNews, carouselAds, sideAds] = await Promise.all([getTrending(), b
       if (!res.ok) throw new Error(String(res.status));
       const list = ((await res.json()) || []).map(normalizeNews) as News[];
       const total = Number(res.headers.get("X-Total-Count") || offset + list.length);
+      // Salah ketik dikoreksi otomatis di server (BM25 + jarak Levenshtein)
+      const corrected = decodeURIComponent((res.headers.get("X-Search-Corrected") || "").replace(/\+/g, " "));
+      if (corrected && offset === 0) {
+        const box = el("searchCorrected");
+        const link = document.createElement("a");
+        link.href = `/cari?q=${encodeURIComponent(corrected)}`;
+        link.textContent = corrected;
+        box.replaceChildren("Menampilkan hasil untuk ", link, `. Kata kunci "${q}" tidak ditemukan.`);
+        box.hidden = false;
+      }
       list.forEach((n) => results.append(card(n)));
       offset += list.length;
       el("searchCount").textContent = `${total.toLocaleString("id-ID")} berita ditemukan`;
