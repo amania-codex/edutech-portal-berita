@@ -70,6 +70,12 @@ const user = cookieOf(reg);
 check('daftar pengguna', reg.status === 200 && user.startsWith('auth_token='), reg.data);
 check('daftar: pendaftar baru otomatis Pembaca (role user)', reg.data?.user?.role === 'user', reg.data);
 check('daftar: pendaftar terbaru paling atas di Akun Redaksi', (await call('GET', '/api/admin/users?role=all', { cookie: admin })).data.find((u) => u.role === 'user')?.email === email);
+{
+  const row = (await call('GET', `/api/admin/users?role=user&q=${encodeURIComponent(email)}`, { cookie: admin })).data[0] || {};
+  // waktu dikirim lengkap dengan zona waktu, supaya tampil benar dalam WIB walau server memakai UTC
+  check('akun: waktu daftar & terakhir masuk berzona waktu', /(Z|[+-]\d\d:\d\d)$/.test(row.createdAt || '') && /(Z|[+-]\d\d:\d\d)$/.test(row.lastLoginAt || ''), row);
+  check('daftar: langsung tercatat sudah masuk (bukan "Belum pernah")', !!row.lastLoginAt && Math.abs(Date.parse(row.lastLoginAt) - Date.now()) < 10 * 60 * 1000, row);
+}
 check('email ganda ditolak', (await call('POST', '/api/auth/register', { body: { name: 'Ganda', email, password: 'rahasia123' } })).status >= 400);
 check('daftar: email tidak valid ditolak', (await call('POST', '/api/auth/register', { body: { name: 'Salah', email: 'bukan-email', password: 'rahasia123' } })).status === 400);
 check('daftar: nama terlalu panjang ditolak', (await call('POST', '/api/auth/register', { body: { name: 'N'.repeat(101), email: `panjang-${run}@contoh.id`, password: 'rahasia123' } })).status === 400);
@@ -706,6 +712,10 @@ await call('DELETE', `/api/news/${kj.ID}`, { cookie: edt.cookie });
     let me = await call('GET', '/api/auth/profile', { cookie: f.session });
     const googleUserId = me.data.id;
     check('google: akun pembaca dibuat dari profil Google', me.status === 200 && me.data.email === 'google-uji@contoh.id' && me.data.name === 'Pengguna Google Uji' && me.data.role === 'user', me.data);
+    {
+      const row = (await call('GET', '/api/admin/users?role=user&q=google-uji%40contoh.id', { cookie: admin })).data[0] || {};
+      check('google: akun baru tercatat sudah masuk (bukan "Belum pernah")', !!row.lastLoginAt, row);
+    }
     f = await flow();
     me = await call('GET', '/api/auth/profile', { cookie: f.session });
     check('google: masuk lagi → akun yang sama (tidak dobel), ke halaman akun', me.data.id === googleUserId && f.location.endsWith('/user'), [me.data.id, f.location]);

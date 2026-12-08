@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/mail"
 	"strings"
+	"time"
 
 	"news-portal-backend/database"
 	"news-portal-backend/models"
@@ -13,22 +14,22 @@ import (
 )
 
 var roleLabels = map[string]string{
-	models.RoleAdmin:   "Admin",
-	models.RoleEditor:  "Editor",
+	models.RoleAdmin:       "Admin",
+	models.RoleEditor:      "Editor",
 	models.RolePenulis:     "Penulis",
 	models.RoleKontributor: "Kontributor",
-	models.RoleUser:    "Pembaca",
+	models.RoleUser:        "Pembaca",
 }
 
 type staffUserRow struct {
-	ID           uint    `json:"id"`
-	Name         string  `json:"name"`
-	Email        string  `json:"email"`
-	Role         string  `json:"role"`
-	Suspended    bool    `json:"suspended"`
-	CreatedAt    string  `json:"createdAt"`
-	LastLoginAt  *string `json:"lastLoginAt"`
-	ArticleCount int64   `json:"articleCount"`
+	ID           uint       `json:"id"`
+	Name         string     `json:"name"`
+	Email        string     `json:"email"`
+	Role         string     `json:"role"`
+	Suspended    bool       `json:"suspended"`
+	CreatedAt    time.Time  `json:"createdAt"` // dikirim lengkap dengan zona waktu (server memakai UTC)
+	LastLoginAt  *time.Time `json:"lastLoginAt"`
+	ArticleCount int64      `json:"articleCount"`
 }
 
 // GetUsers — GET /api/admin/users?role=staff|admin|editor|penulis|user&q=
@@ -47,8 +48,8 @@ func GetUsers(c *fiber.Ctx) error {
 	}
 	rows := make([]staffUserRow, 0)
 	err := q.Select(`users.id, users.name, users.email, users.role, users.suspended,
-		DATE_FORMAT(users.created_at, '%Y-%m-%dT%H:%i:%s') AS created_at,
-		DATE_FORMAT(users.last_login_at, '%Y-%m-%dT%H:%i:%s') AS last_login_at,
+		users.created_at,
+		users.last_login_at,
 		(SELECT COUNT(*) FROM articles a WHERE a.author_id = users.id AND a.deleted_at IS NULL) AS article_count`).
 		// tim redaksi di atas (urut nama); pembaca: pendaftar terbaru paling atas
 		Order("FIELD(users.role, 'admin', 'editor', 'penulis', 'kontributor', 'user'), CASE WHEN users.role = 'user' THEN users.created_at END DESC, users.name").

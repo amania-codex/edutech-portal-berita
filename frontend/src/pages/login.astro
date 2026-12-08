@@ -278,6 +278,9 @@ import GoogleLogin from '../components/GoogleLogin.astro';
 
 <script>
   import { API_BASE } from '../lib/config';
+  import { afterLoginPath, carryNext } from '../lib/session';
+
+  carryNext('a[href="/register"]');
 
   const form = document.getElementById('login-form') as HTMLFormElement;
   const errorEl = document.getElementById('login-error')!;
@@ -320,7 +323,7 @@ import GoogleLogin from '../components/GoogleLogin.astro';
         successEl.textContent = `Selamat datang, ${data.user.name}! Mengalihkan...`;
         successEl.style.display = 'block';
         setTimeout(() => {
-          window.location.href = ['admin', 'editor', 'penulis'].includes(data.user.role) ? '/dashboard' : '/user';
+          window.location.href = afterLoginPath(data.user.role);
         }, 1000);
       }
     } catch {

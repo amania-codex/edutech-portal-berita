@@ -86,7 +86,9 @@ func Register(c *fiber.Ctx) error {
 		return c.Status(500).JSON(fiber.Map{"success": false, "error": "Gagal memproses password."})
 	}
 
-	user := models.User{Name: input.Name, Email: input.Email, Password: string(hash), Role: "user"}
+	// langsung masuk setelah daftar → tercatat sebagai login pertama
+	now := time.Now()
+	user := models.User{Name: input.Name, Email: input.Email, Password: string(hash), Role: "user", LastLoginAt: &now}
 	if err := database.DB.Create(&user).Error; err != nil {
 		return c.Status(500).JSON(fiber.Map{"success": false, "error": "Gagal membuat akun."})
 	}

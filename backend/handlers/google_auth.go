@@ -214,7 +214,8 @@ func GoogleCallback(c *fiber.Ctx) error {
 		rnd := make([]byte, 24)
 		cryptorand.Read(rnd)
 		hash, _ := bcrypt.GenerateFromPassword([]byte(hex.EncodeToString(rnd)), 10)
-		user = models.User{Name: name, Email: email, Password: string(hash), Role: models.RoleUser, GoogleID: gu.Sub}
+		now := time.Now()
+		user = models.User{Name: name, Email: email, Password: string(hash), Role: models.RoleUser, GoogleID: gu.Sub, LastLoginAt: &now}
 		if strings.HasPrefix(gu.Picture, "https://") {
 			user.Avatar = gu.Picture
 		}
@@ -224,6 +225,9 @@ func GoogleCallback(c *fiber.Ctx) error {
 		}
 		CreateSystemNotification(user.ID, "Selamat datang di EduTech Portal Berita! Akun Anda dibuat lewat Google.", "")
 	} else {
+		if user.Suspended { // akun nonaktif: tolak tanpa mencatat login
+			return fail("nonaktif")
+		}
 		updates := map[string]interface{}{"last_login_at": time.Now()}
 		if user.GoogleID == "" {
 			updates["google_id"] = gu.Sub

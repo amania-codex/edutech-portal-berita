@@ -27,3 +27,25 @@ export function getSessionUser(): Promise<SessionUser | null> {
 }
 
 export const STAFF_ROLES = ['admin', 'editor', 'penulis', 'kontributor'];
+
+/** ?next= dari alamat halaman, hanya jalur di situs sendiri (cegah pengalihan ke situs lain). */
+export function safeNext(): string {
+  const next = new URLSearchParams(location.search).get('next') || '';
+  return next.startsWith('/') && !next.startsWith('//') && !/[\\\r\n]/.test(next) ? next : '';
+}
+
+/** Tujuan setelah masuk/daftar: halaman asal bila ada, selain itu dashboard (tim redaksi) atau halaman akun. */
+export function afterLoginPath(role: string): string {
+  return safeNext() || (STAFF_ROLES.includes(role) ? '/dashboard' : '/user');
+}
+
+/** Teruskan ?next ke tautan masuk/daftar lain di halaman (mis. "Daftar sekarang"). */
+export function carryNext(selector: string) {
+  const next = safeNext();
+  if (!next) return;
+  document.querySelectorAll<HTMLAnchorElement>(selector).forEach((a) => {
+    const u = new URL(a.href, location.origin);
+    u.searchParams.set('next', next);
+    a.href = u.pathname + u.search;
+  });
+}

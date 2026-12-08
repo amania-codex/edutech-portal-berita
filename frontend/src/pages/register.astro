@@ -200,6 +200,9 @@ import GoogleLogin from '../components/GoogleLogin.astro';
 
 <script>
   import { API_BASE } from '../lib/config';
+  import { afterLoginPath, carryNext } from '../lib/session';
+
+  carryNext('a[href="/login"]');
 
   const form = document.getElementById('register-form') as HTMLFormElement;
   const errorEl = document.getElementById('reg-error')!;
@@ -276,7 +279,7 @@ import GoogleLogin from '../components/GoogleLogin.astro';
       } else {
         successEl.textContent = `Akun berhasil dibuat! Selamat datang, ${data.user.name}!`;
         successEl.style.display = 'block';
-        setTimeout(() => { window.location.href = '/user'; }, 1200);
+        setTimeout(() => { window.location.href = afterLoginPath(data.user.role); }, 1200);
       }
     } catch {
       errorEl.textContent = 'Terjadi kesalahan. Silakan coba lagi.';

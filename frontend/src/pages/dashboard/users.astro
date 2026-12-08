@@ -127,8 +127,7 @@ import '../../styles/admin.css';
 
   const td = (text = '') => { const c = document.createElement('td'); c.textContent = text; return c; };
   const WEEK = 7 * 24 * 60 * 60 * 1000;
-  // createdAt dari server tanpa zona waktu (WIB)
-  const joinedAt = (u: any) => (u.createdAt ? new Date(`${u.createdAt}+07:00`).getTime() : 0);
+  const joinedAt = (u: any) => (u.createdAt ? new Date(u.createdAt).getTime() : 0);
   const isNew = (u: any) => u.role === 'user' && Date.now() - joinedAt(u) < WEEK;
 
   /** Pendaftar (Pembaca) 7 hari terakhir: admin tinggal mengatur perannya bila perlu. */

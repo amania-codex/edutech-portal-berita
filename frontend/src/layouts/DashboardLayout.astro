@@ -450,7 +450,7 @@ const { title = 'Dashboard', activeMenu = '', roles = ['admin'] } = Astro.props;
   (async () => {
     try {
       const res = await fetch(`${API_GO}/auth/profile`, { credentials: 'include' });
-      if (!res.ok) { window.location.href = '/login'; return; }
+      if (!res.ok) { window.location.href = `/login?next=${encodeURIComponent(location.pathname + location.search)}`; return; }
       const user = await res.json();
       const ROLE_LABEL: Record<string, string> = { admin: 'Admin', editor: 'Editor', penulis: 'Penulis', kontributor: 'Kontributor' };
       if (!ROLE_LABEL[user.role]) { window.location.href = '/user'; return; }

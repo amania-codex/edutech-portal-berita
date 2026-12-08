@@ -362,7 +362,7 @@ const { title = 'User Dashboard', activeMenu = '' } = Astro.props;
   (async () => {
     try {
       const res = await fetch(`${API_GO}/auth/profile`, { credentials: 'include' });
-      if (!res.ok) { window.location.href = '/login'; return; }
+      if (!res.ok) { window.location.href = `/login?next=${encodeURIComponent(location.pathname + location.search)}`; return; }
       const user = await res.json();
 
       const avatarInitial = (user.name || 'U').charAt(0).toUpperCase();
