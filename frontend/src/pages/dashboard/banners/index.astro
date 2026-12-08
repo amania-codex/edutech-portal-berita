@@ -334,7 +334,47 @@ import DashboardLayout from '../../../layouts/DashboardLayout.astro';
     .stat-card { padding: 12px 14px; }
     .stat-label { font-size: 12px; }
     .stat-value { font-size: 20px; }
-    .table-container > .data-table { min-width: 980px; } /* 8 kolom: geser ke samping, jangan diperas */
+  }
+
+  /* HP: tiap poster jadi kartu (struktur tabel & JS tetap sama, hanya tampilannya) */
+  @media (max-width: 640px) {
+    :global(.dashboard-content) .table-container > .data-table { min-width: 0; }
+    .data-table, .data-table tbody { display: block; }
+    .data-table thead { display: none; }
+    .data-table tbody tr {
+      display: grid;
+      grid-template-columns: 96px minmax(0, 1fr);
+      grid-template-areas:
+        "thumb info"
+        "thumb state"
+        "thumb date"
+        "link  link"
+        "place place"
+        "act   act";
+      gap: 6px 12px;
+      align-items: center;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--color-border);
+    }
+    .data-table tbody tr:last-child { border-bottom: none; }
+    .data-table tbody tr:hover { background: none; }
+    .data-table td { display: block; padding: 0; border: none; min-width: 0; }
+    .data-table td:nth-child(1) { grid-area: thumb; align-self: start; }
+    .data-table td:nth-child(2) { grid-area: info; }
+    .data-table td:nth-child(3) { grid-area: link; }
+    .data-table td:nth-child(4) { grid-area: place; margin-top: 6px; }
+    .data-table td:nth-child(5) { grid-area: state; }
+    .data-table td:nth-child(6) { grid-area: date; }
+    .data-table td:nth-child(7) { grid-area: act; }
+    .data-table td[colspan] { grid-column: 1 / -1; grid-area: auto; }
+    .data-table tbody tr:has(td[colspan]) { display: block; }
+    .poster-thumb-wrap { width: 96px; height: 64px; }
+    .poster-link { max-width: 100%; }
+    .no-link { display: none; }
+    .data-table td:nth-child(3):not(:has(.poster-link)) { display: none; }
+    .placement-select { width: 100% !important; min-width: 0; }
+    .actions-cell { display: flex !important; justify-content: flex-end; gap: 4px; }
+    .actions-cell > * + * { margin-left: 0; }
   }
 </style>
 
