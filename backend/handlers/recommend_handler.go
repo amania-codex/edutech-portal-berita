@@ -1,12 +1,14 @@
 package handlers
 
 import (
+	"encoding/json"
 	"math"
 	"sort"
 	"time"
 
 	"news-portal-backend/database"
 	"news-portal-backend/models"
+	"news-portal-backend/nlp"
 
 	"github.com/gofiber/fiber/v2"
 )
@@ -163,7 +165,8 @@ func GetRelatedNews(c *fiber.Ctx) error {
 			}
 			// berita lama tetap boleh muncul bila sangat relevan, tetapi nilainya turun perlahan
 			fresh := 0.6 + 0.4*math.Exp(-ageDays(d.Created)/365)
-			cd.score = base*fresh + 0.05*popularity(idx, d.Views)
+			// berita yang benar-benar dibaca sampai habis sedikit didahulukan (pengali 0,8..1,2)
+			cd.score = (base*fresh + 0.05*popularity(idx, d.Views)) * (1 + 0.5*(idx.qualityOf(cd.id)-1))
 			list = append(list, *cd)
 		}
 		picked = pickDiverse(idx, list, limit)
@@ -188,15 +191,38 @@ func GetRelatedNews(c *fiber.Ctx) error {
 	return c.JSON(liteArticlesInOrder(picked))
 }
 
-// trendingIDs — berita yang sedang ramai: tayangan 3 hari terakhir (hari ini paling berbobot)
-// dibagi umur berita, sehingga berita lama yang dulu viral turun dengan sendirinya.
+// trendingIDs — urutan Trending:
+//  1. berita yang sedang "naik daun": tayangan 6 jam terakhir jauh di atas laju normalnya
+//     (z-score Poisson, dikali kualitas baca) — lihat risingTrend di reader_signals.go
+//  2. sisanya: tayangan 3 hari terakhir (hari ini paling berbobot) dibagi umur berita
+//  3. belum ada data harian: rumus gaya Hacker News dari total tayangan 30 hari
 func trendingIDs(limit int, exclude map[uint]bool) []uint {
+	if limit <= 0 {
+		return nil
+	}
+	ids := []uint{}
+	items, _ := risingTrend()
+	for _, t := range items {
+		if len(ids) >= limit {
+			return ids
+		}
+		if t.Recent >= trendMinViews && t.Z >= trendMinZ && !exclude[t.ID] {
+			ids = append(ids, t.ID)
+			exclude[t.ID] = true
+		}
+	}
+	return append(ids, dailyHotIDs(limit-len(ids), exclude)...)
+}
+
+// dailyHotIDs — tayangan 3 hari terakhir (hari ini paling berbobot) dibagi umur berita,
+// sehingga berita lama yang dulu viral turun dengan sendirinya.
+func dailyHotIDs(limit int, exclude map[uint]bool) []uint {
 	if limit <= 0 {
 		return nil
 	}
 	now := time.Now().In(wib)
 	weight := map[string]float64{
-		now.Format("2006-01-02"):                  1,
+		now.Format("2006-01-02"):                   1,
 		now.AddDate(0, 0, -1).Format("2006-01-02"): 0.6,
 		now.AddDate(0, 0, -2).Format("2006-01-02"): 0.35,
 	}
@@ -253,31 +279,29 @@ func trendingIDs(limit int, exclude map[uint]bool) []uint {
 	return ids
 }
 
-// GetForYou — GET /api/user/recommendations?limit=6 (perlu login)
-// Minat pembaca dirangkum dari riwayat bacanya (bacaan baru lebih berbobot), lalu dicari berita
-// 90 hari terakhir yang paling cocok dan belum dibaca.
-func GetForYou(c *fiber.Ctx) error {
-	limit := c.QueryInt("limit", 6)
-	if limit <= 0 || limit > 12 {
-		limit = 6
-	}
-	claims := currentClaims(c)
-	empty := make([]models.Article, 0)
+// readEvent — satu bacaan dalam riwayat pembaca. Quality ≤ 0 = kualitas baca belum diketahui.
+type readEvent struct {
+	ID      uint
+	At      time.Time
+	Quality float64
+}
+
+// forYouIDs — "Pilihan untuk Anda": minat pembaca dirangkum dari riwayat bacanya menjadi satu
+// vektor TF-IDF (bacaan baru lebih berbobot, separuh tiap ±3 minggu; bacaan yang dibaca tuntas
+// lebih berbobot daripada yang langsung ditinggal), lalu dicari berita 90 hari terakhir yang paling
+// cocok, belum dibaca, dan beragam (MMR). Dipakai pembaca login (riwayat di server) maupun tamu
+// (riwayat di browser).
+func forYouIDs(events []readEvent, limit int) []uint {
 	idx := currentIndex()
-	if idx == nil {
-		return c.JSON(empty)
-	}
-	var hist []models.ReadingHistory
-	database.DB.Where("user_id = ?", claims.UserID).Order("read_at desc").Limit(50).Find(&hist)
-	if len(hist) < 2 {
-		return c.JSON(empty)
+	if idx == nil || len(events) < 2 {
+		return nil
 	}
 	interest := map[int]float64{}
 	read := map[uint]bool{}
-	for _, h := range hist {
-		read[h.NewsID] = true
-		w := math.Exp(-ageDays(h.ReadAt) / 30)
-		for t, x := range idx.vecs[h.NewsID] {
+	for _, e := range events {
+		read[e.ID] = true
+		w := math.Exp(-ageDays(e.At)/30) * nlp.InterestWeight(e.Quality)
+		for t, x := range idx.vecs[e.ID] {
 			interest[t] += x * w
 		}
 	}
@@ -286,7 +310,7 @@ func GetForYou(c *fiber.Ctx) error {
 		norm += x * x
 	}
 	if norm == 0 {
-		return c.JSON(empty)
+		return nil
 	}
 	norm = math.Sqrt(norm)
 	for t := range interest {
@@ -302,14 +326,75 @@ func GetForYou(c *fiber.Ctx) error {
 		if age > 90 {
 			continue
 		}
-		list = append(list, candidate{id: doc, sim: s, score: s*(0.5+0.5*math.Exp(-age/14)) + 0.03*popularity(idx, d.Views)})
+		score := s*(0.5+0.5*math.Exp(-age/14)) + 0.03*popularity(idx, d.Views)
+		list = append(list, candidate{id: doc, sim: s, score: score * (1 + 0.5*(idx.qualityOf(doc)-1))})
 	}
-	return c.JSON(liteArticlesInOrder(pickDiverse(idx, list, limit)))
+	return pickDiverse(idx, list, limit)
+}
+
+func forYouLimit(c *fiber.Ctx) int {
+	limit := c.QueryInt("limit", 6)
+	if limit <= 0 || limit > 12 {
+		limit = 6
+	}
+	return limit
+}
+
+// GetForYou — GET /api/user/recommendations?limit=6 (perlu login), dari riwayat baca di server.
+func GetForYou(c *fiber.Ctx) error {
+	claims := currentClaims(c)
+	var hist []models.ReadingHistory
+	database.DB.Where("user_id = ?", claims.UserID).Order("read_at desc").Limit(50).Find(&hist)
+	events := make([]readEvent, len(hist))
+	for i, h := range hist {
+		events[i] = readEvent{ID: h.NewsID, At: h.ReadAt, Quality: h.Engagement}
+	}
+	return c.JSON(liteArticlesInOrder(forYouIDs(events, forYouLimit(c))))
+}
+
+// GetForYouGuest — POST /api/news/for-you?limit=6 (publik, dibatasi per IP)
+// Untuk pembaca tanpa akun: riwayat baca disimpan di browser pembaca sendiri (localStorage) dan
+// hanya dikirim saat meminta rekomendasi; server tidak menyimpannya.
+// Body: {"history": [{"id": 12, "t": waktu baca (milidetik Unix), "q": kualitas baca 0..1}, ...]}
+func GetForYouGuest(c *fiber.Ctx) error {
+	var in struct {
+		History []struct {
+			ID uint    `json:"id"`
+			T  int64   `json:"t"`
+			Q  float64 `json:"q"`
+		} `json:"history"`
+	}
+	if err := json.Unmarshal(c.Body(), &in); err != nil {
+		return c.Status(400).JSON(fiber.Map{"message": "Riwayat baca tidak valid."})
+	}
+	if len(in.History) > 50 {
+		in.History = in.History[:50]
+	}
+	now := time.Now()
+	seen := map[uint]bool{}
+	events := []readEvent{}
+	for _, h := range in.History {
+		if h.ID == 0 || seen[h.ID] {
+			continue
+		}
+		seen[h.ID] = true
+		at := time.UnixMilli(h.T)
+		if h.T <= 0 || at.After(now) {
+			at = now
+		}
+		q := h.Q
+		if math.IsNaN(q) || q < 0 {
+			q = 0
+		}
+		events = append(events, readEvent{ID: h.ID, At: at, Quality: math.Min(q, 1)})
+	}
+	return c.JSON(liteArticlesInOrder(forYouIDs(events, forYouLimit(c))))
 }
 
 // recordView — tayangan harian (Trending) & urutan baca (pembaca juga membaca)
 func recordView(id, prev uint) {
 	database.DB.Exec("INSERT INTO article_daily_views (article_id, day, views) VALUES (?, ?, 1) ON DUPLICATE KEY UPDATE views = views + 1", id, todayWIB())
+	recordHourlyView(database.DB, id)
 	if prev == 0 || prev == id {
 		return
 	}

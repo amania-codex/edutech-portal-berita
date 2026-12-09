@@ -22,7 +22,6 @@ import (
 	"news-portal-backend/nlp"
 )
 
-
 // tokens: kata huruf kecil, minimal 3 huruf, bukan angka murni, bukan kata umum
 func tokens(text string) []string {
 	words := strings.FieldsFunc(strings.ToLower(text), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
@@ -72,6 +71,16 @@ type recIndex struct {
 	df          map[int]int
 	n           float64
 	commonLimit float64
+	// pengali kualitas baca 30 hari terakhir (0,6..1,4; tidak ada = 1), lihat reader_signals.go
+	quality map[uint]float64
+}
+
+// qualityOf — pengali kualitas baca satu berita (1 bila belum ada data).
+func (idx *recIndex) qualityOf(id uint) float64 {
+	if q, ok := idx.quality[id]; ok {
+		return q
+	}
+	return 1
 }
 
 const (
@@ -258,6 +267,7 @@ func rebuildRecommender() {
 		raw[i] = recDoc{ID: a.ID, Slug: a.Slug, Title: a.Title, Tags: a.Tags, Category: a.Category, Body: a.Content, Created: a.CreatedAt, Views: a.ViewCount}
 	}
 	idx := buildIndex(raw)
+	idx.quality = qualityBoosts(30)
 	recMu.Lock()
 	recIdx = idx
 	recMu.Unlock()

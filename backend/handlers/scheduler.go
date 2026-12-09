@@ -38,9 +38,15 @@ func RunScheduler() {
 			log.Println("Penjadwal berita berhenti:", r)
 		}
 	}()
+	var purged time.Time
 	for {
 		if n := PublishScheduled(); n > 0 {
 			log.Printf("Penjadwal: %d berita terbit otomatis", n)
+		}
+		// tayangan per jam (Trending naik daun) cukup 8 hari terakhir
+		if time.Since(purged) > time.Hour {
+			PurgeOldHourlyViews()
+			purged = time.Now()
 		}
 		time.Sleep(30 * time.Second)
 	}

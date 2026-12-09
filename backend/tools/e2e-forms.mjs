@@ -162,6 +162,26 @@ try {
   check('berita: tombol bagikan berisi alamat halaman', (await ev(`(() => { const wa = document.querySelector('a[data-share="wa"]'); return !!wa && wa.href.startsWith('https://wa.me/') && wa.href.includes(encodeURIComponent(location.pathname)); })()`)) === true);
   check('berita: Berita Terkait tampil', (await ev(`document.querySelectorAll('.related-card').length`)) > 0);
 
+  // --- Pilihan untuk Anda dari riwayat baca di perangkat ini + laporan kualitas baca
+  {
+    const visits = () => ev(`fetch('/api/admin/ai', { credentials: 'include' }).then((r) => r.json()).then((d) => d.engagement?.visits || 0).catch(() => -1)`);
+    const before = await visits();
+    await ev(`localStorage.removeItem('readHistory')`);
+    await go('/berita/unsoed-perkuat-sinergi-dengan-alumni-untuk-pengembangan-berkelanjutan');
+    await ev(`scrollTo(0, document.body.scrollHeight)`);
+    const next = await ev(`document.querySelector('.related-card')?.getAttribute('href') || ''`);
+    await go(next || `/berita/${slug}`); // pindah halaman → laporan kualitas baca halaman sebelumnya terkirim
+    check('riwayat baca: tersimpan di perangkat (2 berita)', (await ev(`JSON.parse(localStorage.getItem('readHistory') || '[]').length`)) === 2);
+    await go('/');
+    check('beranda: Pilihan untuk Anda tampil dari riwayat baca', await until(`!document.getElementById('for-you').hidden && document.querySelectorAll('#for-you-grid a').length >= 3`, 10000));
+    let after = before;
+    for (let t = 0; t < 10 && after <= before; t++) {
+      after = await visits();
+      if (after <= before) await new Promise((r) => setTimeout(r, 1000));
+    }
+    check('kualitas baca: terkirim saat meninggalkan halaman', after > before, { before, after });
+  }
+
   // --- sunting berita
   await go(`/dashboard/news/edit?id=${created.ID}`);
   check('sunting: isi berita termuat', await until(`document.getElementById('post-title').textContent === ${js(title)} && document.querySelectorAll('.gb-block').length > 0`));

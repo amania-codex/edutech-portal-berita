@@ -20,6 +20,7 @@ import '../../styles/admin.css';
       <div class="tile"><span class="tile-k">Saran kategori</span><b id="t-cat">–</b><small>Naive Bayes (3 saran teratas)</small></div>
       <div class="tile"><span class="tile-k">Rekomendasi & tag</span><b id="t-rec">–</b><small>TF-IDF · k-NN · cosine</small></div>
       <div class="tile"><span class="tile-k">Urutan poster</span><b id="t-ban">–</b><small>Thompson Sampling</small></div>
+      <div class="tile"><span class="tile-k">Dibaca tuntas</span><b id="t-read">–</b><small>kualitas baca 7 hari</small></div>
     </div>
 
     <!-- 1. Pencarian -->
@@ -106,6 +107,60 @@ import '../../styles/admin.css';
       </p>
       <div id="ban-list"><p class="muted">Memuat...</p></div>
     </section>
+
+    <!-- 5. Kualitas baca -->
+    <section class="card card-pad">
+      <h3 class="card-title">5. Kualitas Baca: Waktu Baca Aktif + Kedalaman Gulir (rata-rata Bayes)</h3>
+      <p class="algo-desc">
+        Jumlah klik mudah dimenangkan judul umpan klik, jadi setiap kunjungan juga diukur <b>seberapa benar-benar dibaca</b>.
+        Browser mencatat waktu baca aktif (tab terlihat dan pembaca masih berinteraksi) serta seberapa jauh isi berita digulir, lalu
+        mengirimnya sekali saat pembaca pergi. Skor per kunjungan dibandingkan dengan perkiraan waktu baca berita (200 kata/menit).
+        Kualitas tiap berita dihitung dengan <b>rata-rata Bayes</b> agar berita yang baru dibaca 1–2 orang tidak langsung dianggap terbaik.
+        Hasilnya menjadi pengali peringkat (0,6–1,4) di Trending, Berita Terkait, dan Pilihan untuk Anda.
+      </p>
+      <p class="algo-formula">kualitas = 0,5 · min(1, detik / (0,6 · perkiraan)) + 0,5 · kedalaman,&nbsp; rata-rata = (Σ kualitas + 10 · rata-rata situs) / (n + 10)</p>
+      <div class="algo-tiles algo-tiles-in" id="eng-tiles"></div>
+      <p class="sub" style="margin-top:16px">Kualitas baca terbaik (7 hari, minimal 3 kunjungan terukur)</p>
+      <div class="table-wrap" id="eng-top"><p class="muted">Memuat...</p></div>
+    </section>
+
+    <!-- 6. Trending naik daun -->
+    <section class="card card-pad">
+      <h3 class="card-title">6. Trending "Naik Daun": Z-score Poisson terhadap Laju Normal</h3>
+      <p class="algo-desc">
+        Trending tidak lagi sekadar tayangan terbanyak. Tayangan dicatat per jam, lalu tayangan <b>6 jam terakhir</b> (jam terbaru paling berbobot)
+        dibandingkan dengan <b>laju normal</b> berita itu selama 7 hari. Berita baru yang belum punya masa lalu dibandingkan dengan laju berita
+        pada umumnya (median situs). Berita yang melonjak jauh di atas kebiasaannya naik, berita besar yang ramainya biasa saja turun dengan sendirinya.
+        Skor lalu dikali kualitas baca. Berita yang ditandai redaksi "Trending" tetap tampil paling depan.
+      </p>
+      <p class="algo-formula">λ = (tayang lampau + 24 · laju situs) / (jam lampau + 24),&nbsp; E = λ · W,&nbsp; z = (R − E) / √(E + 1)</p>
+      <p class="muted" id="trend-meta"></p>
+      <div class="table-wrap" id="trend-list"><p class="muted">Memuat...</p></div>
+    </section>
+
+    <!-- 7. Pilihan untuk Anda -->
+    <section class="card card-pad">
+      <h3 class="card-title">7. Pilihan untuk Anda: Profil Minat TF-IDF + MMR, juga untuk Pembaca Tanpa Akun</h3>
+      <p class="algo-desc">
+        Riwayat baca dirangkum menjadi satu <b>vektor minat</b>: vektor TF-IDF tiap berita yang pernah dibaca dijumlahkan, bacaan baru lebih berbobot
+        (meluruh e<sup>−hari/30</sup>) dan bacaan yang dibaca tuntas lebih berbobot daripada yang langsung ditinggal. Berita 90 hari terakhir yang
+        paling mirip (cosine) dan belum dibaca dipilih, lalu dibuat beragam dengan <b>Maximal Marginal Relevance</b>.
+        Pembaca yang login memakai riwayat di akunnya; pembaca tanpa akun memakai riwayat yang disimpan di <b>browser mereka sendiri</b>
+        {' '}(dikirim hanya saat meminta rekomendasi, tidak disimpan server, dan bisa dihapus dari beranda).
+      </p>
+      <p class="algo-formula">minat = Σ vektor(berita) · e<sup>−umur/30</sup> · (0,3 + 0,7 · kualitas),&nbsp; skor = cosine · kebaruan · kualitas berita</p>
+    </section>
+
+    <!-- 8. Efektivitas rekomendasi -->
+    <section class="card card-pad">
+      <h3 class="card-title">8. Efektivitas Rekomendasi: CTR tiap Blok</h3>
+      <p class="algo-desc">
+        Dampak algoritma diukur langsung dari pembaca. Sebuah blok dihitung <b>tayang</b> bila minimal 30% bagiannya terlihat di layar ±1 detik
+        (sekali per halaman), dan <b>klik</b> bila salah satu beritanya dibuka. CTR = klik ÷ tayang. Bandingkan angka sebelum dan sesudah sebuah
+        algoritma diubah untuk melihat apakah perubahan itu benar-benar membantu pembaca. Hanya jumlah per hari yang disimpan, tanpa data pribadi.
+      </p>
+      <div class="table-wrap" id="reco-ctr"><p class="muted">Memuat...</p></div>
+    </section>
   </div>
 </DashboardLayout>
 
@@ -115,6 +170,15 @@ import '../../styles/admin.css';
   .algo .tile-k { font-size: 13px; color: var(--color-text-muted); }
   .algo .tile b { font-size: 22px; font-weight: 650; letter-spacing: -0.4px; color: var(--color-text-primary); font-variant-numeric: tabular-nums; }
   .algo .tile small { font-size: 12px; color: var(--color-text-muted); }
+  .algo .algo-tiles-in { margin-top: 8px; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+  /* tabel berisi judul berita: di layar sempit digeser ke samping, jangan diperas per kata */
+  .algo :is(#eng-top, #trend-list, #reco-ctr) table { min-width: 600px; }
+  .algo :is(#eng-top, #trend-list) td:first-child { min-width: 240px; }
+  .algo .spark { display: inline-flex; align-items: flex-end; gap: 2px; height: 18px; }
+  .algo .spark i { width: 5px; border-radius: 1px; background: var(--color-accent); opacity: 0.85; }
+  .algo .algo-tiles-in .tile b { font-size: 19px; }
+  .algo table.mini a { color: var(--color-text-primary); text-decoration: none; }
+  .algo table.mini a:hover { color: var(--color-accent); text-decoration: underline; }
   .algo .card-title { font-size: 15px; margin-bottom: 8px; }
   .algo .algo-desc { font-size: 13.5px; line-height: 1.7; color: var(--color-text-secondary); margin: 0 0 8px; max-width: 900px; }
   .algo .algo-desc a { color: var(--color-text-primary); text-decoration: underline; text-underline-offset: 2px; }
@@ -198,6 +262,73 @@ import '../../styles/admin.css';
     return t;
   }
 
+  const secs = (x: number) => (x >= 60 ? `${Math.floor(x / 60)} mnt ${Math.round(x % 60)} dtk` : `${Math.round(x || 0)} dtk`);
+  const dec = (x: number, d = 2) => Number(x || 0).toLocaleString('id-ID', { maximumFractionDigits: d, minimumFractionDigits: d });
+  const tile = (k: string, v: string, note = '') => {
+    const t = make('div', undefined, 'tile');
+    t.append(make('span', k, 'tile-k'), make('b', v));
+    if (note) t.append(make('small', note));
+    return t;
+  };
+  const table = (heads: string[], rows: Node[]) => {
+    const t = make('table', undefined, 'mini');
+    const head = make('tr');
+    heads.forEach((h) => head.append(make('th', h)));
+    const thead = make('thead'); thead.append(head);
+    const tbody = make('tbody'); tbody.append(...rows);
+    t.append(thead, tbody);
+    return t;
+  };
+  const newsLink = (id: number, title: string) => {
+    const a = make('a', title || `Berita #${id}`) as HTMLAnchorElement;
+    a.href = `/dashboard/news/analytics?id=${id}`;
+    return a;
+  };
+
+  // Kualitas baca & Trending naik daun
+  function renderReaderSignals(s: any) {
+    const e = s.engagement || {};
+    el('t-read').textContent = e.visits ? pct(e.fullReadRate, 0) : '–';
+    el('eng-tiles').replaceChildren(
+      tile('Kunjungan terukur', num(e.visits), '7 hari terakhir'),
+      tile('Rata-rata waktu baca', e.visits ? secs(e.avgSeconds) : '–', 'waktu baca aktif'),
+      tile('Rata-rata kedalaman', e.visits ? pct(e.avgDepth, 0) : '–', 'isi berita yang terlihat'),
+      tile('Dibaca tuntas', e.visits ? pct(e.fullReadRate, 0) : '–', '≥80% isi & waktu wajar'),
+      tile('Kualitas rata-rata', e.visits ? dec(e.avgQuality) : '–', 'skala 0–1 (prior Bayes)'),
+    );
+    const top: any[] = e.top || [];
+    el('eng-top').replaceChildren(
+      top.length
+        ? table(['Berita', 'Kunjungan', 'Waktu baca', 'Tuntas', 'Kualitas'], top.map((t) => row(newsLink(t.id, t.title), num(t.visits), secs(t.avgSeconds), pct(t.fullReadRate, 0), dec(t.quality))))
+        : make('p', 'Belum ada data. Data terkumpul saat pembaca membuka lalu meninggalkan halaman berita.', 'muted'),
+    );
+    const tr = s.trending || {};
+    const items: any[] = tr.items || [];
+    el('trend-meta').textContent = `Jendela terbaru: ${tr.windowHours || 6} jam · laju normal berita pada umumnya (median situs): ${dec(tr.siteRate)} tayangan/jam. Masuk Trending bila ≥3 tayangan dan z ≥ 1.`;
+    el('trend-list').replaceChildren(
+      items.length
+        ? table(['Berita', 'Tayang 6 jam', 'Harapan (berbobot)', 'Lonjakan z', 'Kualitas ×'], items.map((t) => row(newsLink(t.id, t.title), num(t.recent), dec(t.expected, 1), dec(t.z, 1), dec(t.boost))))
+        : make('p', 'Belum ada tayangan dalam 7 hari terakhir.', 'muted'),
+    );
+    const reco: any[] = s.reco || [];
+    const spark = (daily: any[]) => {
+      // tren CTR harian 14 hari: batang kecil, tinggi = CTR relatif terhadap hari tertinggi
+      const box = make('span', undefined, 'spark');
+      const vals = daily.map((d) => (d.impressions ? d.clicks / d.impressions : 0));
+      const max = Math.max(...vals, 0.0001);
+      daily.forEach((d, i) => {
+        const b = make('i');
+        b.style.height = `${Math.max(2, (vals[i] / max) * 18)}px`;
+        b.title = `${d.day}: ${num(d.clicks)} klik / ${num(d.impressions)} tayang`;
+        box.append(b);
+      });
+      return daily.length ? box : make('span', '–', 'muted');
+    };
+    el('reco-ctr').replaceChildren(
+      table(['Blok', 'Tayang 7 hari', 'Klik 7 hari', 'CTR 7 hari', 'CTR 30 hari', 'Tren 14 hari'], reco.map((r) => row(r.label, num(r.impressions7), num(r.clicks7), pct(r.ctr7, 1), pct(r.ctr30, 1), spark(r.daily || [])))),
+    );
+  }
+
   async function load() {
     let s: any;
     try { s = await getJSON('/admin/ai'); } catch { el('ban-list').textContent = 'Gagal memuat data algoritma.'; return; }
@@ -237,6 +368,8 @@ import '../../styles/admin.css';
       const top = [...ev.labels].sort((a: string, b: string) => support(b) - support(a)).slice(0, 8);
       el('cat-classes').replaceChildren(...top.map((l: string) => row(`${l} (${support(l)})`, pct(ev.precision[l] || 0, 0), pct(ev.recall[l] || 0, 0), (ev.f1[l] || 0).toFixed(2))));
     }
+
+    renderReaderSignals(s);
 
     // Poster
     const places: any[] = s.banners || [];

@@ -79,6 +79,11 @@ func Setup(app *fiber.App) {
 	api.Get("/news/resolve/:slug", handlers.ResolveNewsSlug)
 	api.Get("/news/slug/:slug", handlers.GetNewsBySlug)
 	api.Post("/news/:id<int>/view", viewLimiter, handlers.TrackNewsView)
+	// Sinyal pembaca (publik): kualitas baca saat meninggalkan halaman & "Pilihan untuk Anda" untuk tamu
+	readerLimiter := limiter.New(limiter.Config{Max: 120, Expiration: 1 * time.Minute})
+	api.Post("/news/:id<int>/engagement", readerLimiter, handlers.TrackEngagement)
+	api.Post("/news/for-you", readerLimiter, handlers.GetForYouGuest)
+	api.Post("/reco/track", readerLimiter, handlers.TrackReco)
 	api.Get("/news/category/:category", handlers.GetNews)
 	api.Get("/news/:id<int>", handlers.GetNewsById)
 	api.Get("/categories", handlers.GetAllCategories)

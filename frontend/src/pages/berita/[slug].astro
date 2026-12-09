@@ -171,7 +171,7 @@ const shortDate = (d: string) =>
         </figure>
       )}
 
-      <div class="article-content article-body" set:html={contentHtml}></div>
+      <div class="article-content article-body" id="article-content" data-read-time={article.readTime} set:html={contentHtml}></div>
 
       {wideAds.length > 0 && (
         <div class="article-bottom-ads">
@@ -203,7 +203,7 @@ const shortDate = (d: string) =>
       </div>
 
       {moreNews.length > 0 && (
-        <section class="related-news" aria-labelledby="related-heading">
+        <section class="related-news" data-reco="related" aria-labelledby="related-heading">
           <h2 id="related-heading" class="section-heading">Berita Terkait</h2>
           <div class="related-grid">
             {moreNews.map((n) => (
@@ -669,6 +669,7 @@ const shortDate = (d: string) =>
 <script>
   import { API_BASE } from "../../lib/config";
   import { getSessionUser } from "../../lib/session";
+  import { rememberRead, trackReading } from "../../lib/reader";
 
   // Tautan bagikan memakai alamat halaman sebenarnya
   const pageUrl = window.location.href.split("#")[0];
@@ -707,6 +708,14 @@ const shortDate = (d: string) =>
     sessionStorage.setItem("lastRead", JSON.stringify({ id: newsId, t: Date.now() }));
   } catch {}
   fetch(`${API_BASE}/news/${newsId}/view${prev ? `?prev=${prev}` : ""}`, { method: "POST" }).catch(() => {});
+
+  // Riwayat baca di perangkat ini (untuk "Pilihan untuk Anda" tanpa akun) & kualitas baca:
+  // waktu baca aktif + seberapa jauh isi digulir, dikirim sekali saat pembaca meninggalkan halaman
+  const contentEl = document.getElementById("article-content");
+  if (newsId) {
+    rememberRead(newsId);
+    trackReading(newsId, contentEl, Number(contentEl?.dataset.readTime) || 1);
+  }
 
   function showBookmark(saved: boolean) {
     bmBtn?.classList.toggle("bookmarked", saved);

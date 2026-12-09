@@ -543,6 +543,9 @@ func GetAIStatus(c *fiber.Ctx) error {
 	if ri := currentIndex(); ri != nil {
 		out["recommend"] = fiber.Map{"docs": len(ri.vecs), "terms": len(ri.terms)}
 	}
+	for k, v := range readerSignalsStatus() { // kualitas baca & Trending naik daun (reader_signals.go)
+		out[k] = v
+	}
 
 	// Poster aktif per posisi: perkiraan CTR & peluang menjadi yang terbaik
 	now := time.Now()

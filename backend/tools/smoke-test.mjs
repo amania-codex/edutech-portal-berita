@@ -802,8 +802,48 @@ await call('DELETE', `/api/news/${kj.ID}`, { cookie: edt.cookie });
 
   // Trending: yang ramai hari ini naik, meski berita lain total tayangannya jauh lebih besar
   for (let i = 0; i < 12; i++) await call('POST', `/api/news/${D3.ID}/view`);
+  // skor "naik daun" disimpan ±20 detik: tunggu sampai dihitung ulang dengan 12 tayangan baru
+  let naik;
+  for (let t = 0; t < 36 && !(naik?.recent >= 12); t += 3) {
+    r = await call('GET', '/api/admin/ai', { cookie: admin });
+    naik = (r.data?.trending?.items || []).find((x) => x.id === D3.ID);
+    if (!(naik?.recent >= 12)) await sleep(3000);
+  }
+  check('trending naik daun: berita baru yang melonjak punya z-score tinggi', !!naik && naik.recent >= 12 && naik.z >= 1 && naik.expected < naik.recent, naik || r.data?.trending);
   r = await call('GET', '/api/news/trending?limit=5');
   check('trending: berita yang ramai hari ini naik', r.status === 200 && r.data.slice(0, 3).some((a) => a.ID === D3.ID), r.data.map((a) => `${a.title} (${a.viewCount})`));
+
+  // Kualitas baca: dikirim browser (teks JSON lewat sendBeacon) saat pembaca meninggalkan halaman
+  const beacon = (path, obj) => call('POST', path, { form: typeof obj === 'string' ? obj : JSON.stringify(obj), headers: { 'Content-Type': 'text/plain' } });
+  r = await beacon(`/api/news/${D3.ID}/engagement`, { s: 240, d: 0.97 });
+  check('kualitas baca: dibaca tuntas → skor tinggi', r.status === 200 && r.data.fullRead === true && r.data.quality >= 0.95, r.data);
+  r = await beacon(`/api/news/${D3.ID}/engagement`, { s: 2, d: 0.05 });
+  check('kualitas baca: langsung ditinggal → skor rendah, bukan tuntas', r.status === 200 && r.data.fullRead === false && r.data.quality < 0.1, r.data);
+  r = await beacon(`/api/news/${D3.ID}/engagement`, { s: 1e9, d: 99 });
+  check('kualitas baca: angka ngawur dibatasi', r.status === 200 && r.data.quality <= 1, r.data);
+  check('kualitas baca: isi rusak ditolak', (await beacon(`/api/news/${D3.ID}/engagement`, 'bukan json')).status === 400);
+  check('kualitas baca: berita tidak ada → 404', (await beacon('/api/news/999999999/engagement', { s: 10, d: 0.5 })).status === 404);
+  r = await call('GET', '/api/admin/ai', { cookie: admin });
+  check('kualitas baca: tercatat di ringkasan Algoritma', r.data?.engagement?.visits >= 3 && r.data.engagement.fullReadRate > 0 && r.data.engagement.avgSeconds > 0, r.data?.engagement);
+
+  // Pilihan untuk Anda tanpa akun: riwayat baca dikirim dari browser, tidak disimpan server
+  const nowMs = Date.now();
+  r = await beacon('/api/news/for-you?limit=6', { history: [{ id: D1.ID, t: nowMs, q: 0.9 }, { id: D2.ID, t: nowMs - 60000, q: 0 }] });
+  check('untuk anda (tamu): menyarankan berita sejenis yang belum dibaca', r.status === 200 && r.data.some((a) => a.ID === D3.ID) && !r.data.some((a) => a.ID === D1.ID || a.ID === D2.ID), r.data?.map?.((a) => a.title));
+  check('untuk anda (tamu): tanpa isi berita', r.data.every((a) => !a.content));
+  r = await beacon('/api/news/for-you', { history: [{ id: D1.ID, t: nowMs }] });
+  check('untuk anda (tamu): riwayat < 2 → kosong', r.status === 200 && Array.isArray(r.data) && r.data.length === 0, r.data);
+  r = await beacon('/api/news/for-you', { history: Array.from({ length: 200 }, (_, i) => ({ id: i + 1, t: nowMs + 1e12, q: -5 })) });
+  check('untuk anda (tamu): riwayat kebanyakan/aneh tetap aman', r.status === 200 && Array.isArray(r.data), r.status);
+  check('untuk anda (tamu): isi rusak ditolak', (await beacon('/api/news/for-you', '{"history":')).status === 400);
+
+  // CTR blok rekomendasi
+  check('ctr: tayang blok dicatat', (await beacon('/api/reco/track', { imp: ['related', 'trending', 'related'] })).status === 200);
+  check('ctr: klik blok dicatat', (await beacon('/api/reco/track', { click: 'related' })).status === 200);
+  check('ctr: blok tak dikenal ditolak', (await beacon('/api/reco/track', { imp: ['iklan'], click: 'x' })).status === 400);
+  r = await call('GET', '/api/admin/ai', { cookie: admin });
+  const relBlock = (r.data?.reco || []).find((b) => b.block === 'related');
+  check('ctr: tampil di ringkasan Algoritma', !!relBlock && relBlock.impressions7 >= 1 && relBlock.clicks7 >= 1 && relBlock.ctr7 > 0 && (r.data.reco || []).length === 3, r.data?.reco);
 
   // Pilihan untuk Anda: dari riwayat baca, tanpa yang sudah dibaca
   for (const d of [D1, D2]) await call('POST', '/api/user/history', { cookie: user, body: { news_id: d.ID } });
