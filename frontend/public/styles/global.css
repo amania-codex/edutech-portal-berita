@@ -1691,6 +1691,11 @@ p {
   color: #6e7e8a;
 }
 
+.newsletter form small a {
+  color: inherit;
+  text-decoration: underline;
+}
+
 /* ========================================================
    RIGHT RAIL: TRENDING BOX & MINI NEWSLETTER
    ======================================================== */
@@ -2867,3 +2872,50 @@ body.dark .site-footer {
     justify-content: center;
   }
 }
+
+/* ---------- Saran pencarian saat mengetik (lib/search-suggest.ts) ---------- */
+.ss-box {
+  position: fixed;
+  z-index: 1200;
+  max-height: min(70vh, 520px);
+  overflow-y: auto;
+  padding: 6px;
+  background: var(--color-bg-card);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.18);
+  font-size: 14px;
+  color: var(--color-text-primary);
+}
+.ss-box[hidden] { display: none; }
+.ss-head {
+  padding: 8px 10px 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+.ss-opt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.ss-opt:hover, .ss-opt[aria-selected="true"] { background: var(--color-bg-hover); }
+.ss-icon { flex: none; width: 18px; color: var(--color-text-muted); text-align: center; }
+.ss-q { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ss-q b { font-weight: 700; }
+.ss-count { flex: none; font-size: 12px; color: var(--color-text-muted); }
+.ss-fix { gap: 6px; }
+.ss-fix-label { color: var(--color-text-secondary); }
+.ss-fix-text { font-weight: 700; font-style: italic; color: var(--color-accent); }
+.ss-art-link { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; color: inherit; text-decoration: none; }
+.ss-art-link img { flex: none; width: 56px; height: 40px; object-fit: cover; border-radius: 6px; background: var(--color-bg-secondary); }
+.ss-art-body { display: flex; flex-direction: column; min-width: 0; }
+.ss-art-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-weight: 600; line-height: 1.35; }
+.ss-art-cat { font-size: 12px; color: var(--color-text-muted); }
+.ss-all { margin-top: 4px; border-top: 1px solid var(--color-border); border-radius: 0 0 8px 8px; color: var(--color-accent); font-weight: 600; }

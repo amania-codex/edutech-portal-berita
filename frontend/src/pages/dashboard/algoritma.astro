@@ -219,6 +219,51 @@ import '../../styles/admin.css';
       <p class="algo-formula">sampel<sub>i</sub> ~ Beta(1 + baca baik<sub>i</sub>, 1 + tayang<sub>i</sub> − baca baik<sub>i</sub>),&nbsp; tampilkan judul dengan sampel terbesar</p>
       <div class="table-wrap" id="hl-list"><p class="muted">Memuat...</p></div>
     </section>
+
+    <!-- 13. Saran pencarian -->
+    <section class="card card-pad">
+      <h3 class="card-title">13. Saran Pencarian: Pelengkap Kata + Uji ke Indeks BM25</h3>
+      <p class="algo-desc">
+        Saat pembaca mengetik di kolom cari, kata terakhir dilengkapi dari kosakata <b>judul dan tag</b> berita ("pendi" → "pendidikan"), bukan dari
+        isi berita yang banyak berisi kata umum. Setiap calon kalimat pencarian diuji ke indeks BM25, jadi hanya saran yang benar-benar menemukan
+        berita yang ditampilkan, lengkap dengan jumlah beritanya. Pasangan kata yang memang berurutan di judul ("banjir" → "bandang")
+        didahulukan. Bila ketikan salah eja ("pendidkan"), dipakai koreksi ejaan dari jarak Levenshtein dan ditampilkan sebagai <b>Maksud Anda</b>.
+        Di bawah saran tampil 4 berita teratas yang bisa langsung dibuka.
+      </p>
+      <p class="algo-formula">urutan saran: frekuensi pasangan kata di judul → jumlah berita ditemukan → frekuensi kata</p>
+    </section>
+
+    <!-- 14. Baca selanjutnya -->
+    <section class="card card-pad">
+      <h3 class="card-title">14. Baca Selanjutnya: Satu Pilihan Terbaik di Akhir Berita</h3>
+      <p class="algo-desc">
+        Di akhir isi berita tampil satu berita besar yang paling mungkin dibaca berikutnya, beserta alasannya. Urutan calonnya:
+        (1) <b>kelanjutan peristiwa</b>, yaitu berita yang terbit sesudah berita ini dalam peristiwa yang sama (lihat no. 11);
+        (2) gabungan <b>"banyak dibaca setelah berita ini"</b> (kunjungan berurutan) dan kemiripan isi, disesuaikan kebaruan dan kualitas baca,
+        dengan berita yang hampir kembar dilewati; (3) berita yang sedang ramai. Berita yang sudah tampil sebagai Baca Juga atau Berita Terkait
+        diletakkan belakangan, dan browser melewati berita yang sudah pernah dibaca di perangkat itu. Klik dan tayangnya diukur sebagai blok
+        "Baca Selanjutnya" di tabel CTR.
+      </p>
+      <p class="algo-formula">skor = (0,6 · cos · kebaruan + 0,4 · kunjungan berurutan) · kualitas baca,&nbsp; kebaruan = 0,5 + 0,5 · e<sup>−umur/180 hari</sup></p>
+    </section>
+
+    <!-- 15. Bantuan editor: keterbacaan & perkiraan pembaca -->
+    <section class="card card-pad">
+      <h3 class="card-title">15. Bantuan Editor: Skor Keterbacaan &amp; Perkiraan Pembaca</h3>
+      <p class="algo-desc">
+        Di Asisten Penulisan, naskah dinilai <b>keterbacaannya</b> (0–100). Rumus Flesch memakai suku kata dan tidak cocok untuk bahasa
+        Indonesia yang kata-katanya panjang karena imbuhan, jadi skor ini memakai hal yang membuat berita sulit diikuti di layar HP: kalimat
+        panjang, paragraf panjang, dan kata sangat panjang. Dikalibrasi pada arsip berita: median 80, dan 10% naskah terpadat di bawah 55.
+        Kalimat terpanjang ditunjukkan agar mudah dipecah.
+      </p>
+      <p class="algo-formula">skor = 100 − [4 · maks(0, rata-rata kata/kalimat − 12) + 150 · porsi kalimat &gt; 30 kata + 40 · porsi paragraf panjang + 300 · porsi kata ≥ 14 huruf]</p>
+      <p class="algo-desc">
+        <b>Perkiraan pembaca 7 hari pertama</b> memakai k-NN: berita terbit yang isinya paling mirip (cosine TF-IDF) dan sudah berumur lebih
+        dari 8 hari. Hasilnya median berbobot kemiripan dari tayangan minggu pertama mereka, dengan rentang kuartil 25%–75%, lalu dibandingkan
+        dengan median seluruh situs. Bila berita mirip yang punya data kurang dari 3, dipakai sebaran seluruh situs.
+      </p>
+      <p class="algo-formula">perkiraan = median berbobot &#123; tayangan 7 hari pertama<sub>j</sub> : bobot cos(naskah, j) ≥ 0,10 &#125;</p>
+    </section>
   </div>
 </DashboardLayout>
 

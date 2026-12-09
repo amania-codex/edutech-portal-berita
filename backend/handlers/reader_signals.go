@@ -316,6 +316,7 @@ var recoBlocks = []struct{ Key, Label string }{
 	{"foryou", "Pilihan untuk Anda"},
 	{"trending", "Trending"},
 	{"story", "Ikuti Perkembangan"},
+	{"next", "Baca Selanjutnya"},
 }
 
 func isRecoBlock(b string) bool {

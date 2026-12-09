@@ -89,6 +89,7 @@ func Connect() {
 	if menuIsNew {
 		seedMenuDefaults()
 	}
+	seedPrivacyPage()
 
 	// Di produksi hanya membuat akun bila ADMIN_PASSWORD diisi (lihat seeder.go)
 	SeedAdmin()

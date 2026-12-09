@@ -71,7 +71,7 @@ const isCategory = (slug: string) =>
   <div class="search-panel" id="searchPanel">
     <div class="container search-inner">
       <form action="/cari" method="get" style="display: contents;">
-        <input type="search" name="q" id="searchInput" placeholder="Cari berita, kampus, teknologi, event..." aria-label="Cari berita" autocomplete="off" />
+        <input type="search" name="q" id="searchInput" data-suggest placeholder="Cari berita, kampus, teknologi, event..." aria-label="Cari berita" autocomplete="off" />
         <button type="submit" id="searchSubmit">Cari ↗</button>
         <button type="button" id="searchClose">Tutup ✕</button>
       </form>

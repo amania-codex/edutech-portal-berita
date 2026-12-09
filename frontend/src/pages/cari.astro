@@ -40,7 +40,7 @@ const [trendingNews, carouselAds, sideAds] = await Promise.all([getTrending(), b
     <!-- Articles Grid -->
     <section class="category-articles" aria-label="Hasil pencarian">
       <form class="search-form" action="/cari" method="get" role="search">
-        <input type="search" name="q" id="searchQuery" placeholder="Cari judul, tag, atau ringkasan berita..." aria-label="Kata kunci" />
+        <input type="search" name="q" id="searchQuery" data-suggest autocomplete="off" placeholder="Cari judul, tag, atau ringkasan berita..." aria-label="Kata kunci" />
         <button type="submit">Cari</button>
       </form>
       <div class="articles-grid" id="searchResults"></div>

@@ -30,6 +30,28 @@
     <div class="wa-chips" id="wa-tags"></div>
   </div>
 
+  <div class="wa-group" id="wa-read-group" hidden>
+    <span class="wa-label">Keterbacaan</span>
+    <div class="wa-read-head">
+      <b class="wa-read-score" id="wa-read-score">–</b>
+      <span class="wa-level" id="wa-read-level"></span>
+      <span class="wa-read-stats" id="wa-read-stats"></span>
+    </div>
+    <div class="wa-meter" aria-hidden="true"><span id="wa-read-bar"></span></div>
+    <ul class="wa-tips" id="wa-read-tips"></ul>
+    <div class="wa-long" id="wa-read-long" hidden>
+      <span class="wa-label">Kalimat terpanjang <small>(klik untuk menuju paragrafnya)</small></span>
+      <ul id="wa-read-long-list"></ul>
+    </div>
+  </div>
+
+  <div class="wa-group" id="wa-fc-group" hidden>
+    <span class="wa-label">Perkiraan pembaca <small>(7 hari pertama)</small></span>
+    <div class="wa-fc-main"><b id="wa-fc-range"></b><span class="wa-level" id="wa-fc-ratio" hidden></span></div>
+    <p class="wa-note" id="wa-fc-basis"></p>
+    <ul class="wa-fc-ex" id="wa-fc-ex"></ul>
+  </div>
+
   <div class="wa-group">
     <label class="wa-label" for="excerpt">Ringkasan <small>(cuplikan di daftar berita)</small></label>
     <textarea id="excerpt" class="wa-textarea" rows="4" maxlength="400" placeholder="Kosongkan agar diambil otomatis dari awal isi berita."></textarea>
@@ -39,7 +61,7 @@
     </div>
   </div>
 
-  <p class="wa-foot" id="wa-foot">Ringkasan: TextRank · Kategori: Naive Bayes · Tag: k-NN · Berita mirip: cosine similarity</p>
+  <p class="wa-foot" id="wa-foot">Ringkasan: TextRank · Kategori: Naive Bayes · Tag: k-NN · Berita mirip: cosine similarity · Perkiraan pembaca: k-NN berbobot</p>
 </div>
 
 <style is:global>
@@ -74,6 +96,34 @@
   .wa-btn:disabled { opacity: 0.45; cursor: not-allowed; }
   .wa-count { flex-shrink: 0; font-size: 11.5px; color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
   .wa-foot { margin: 0; font-size: 11px; line-height: 1.5; color: var(--color-text-muted); }
+  /* Keterbacaan & perkiraan pembaca */
+  .wa-read-head, .wa-fc-main { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; }
+  .wa-read-score { font-size: 22px; font-weight: 700; line-height: 1; color: var(--color-text-primary); font-variant-numeric: tabular-nums; }
+  .wa-read-stats { font-size: 11.5px; color: var(--color-text-muted); }
+  .wa-level { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 600; background: var(--color-surface); color: var(--color-text-secondary); }
+  .wa-level[hidden] { display: none; }
+  .wa-level.is-good { background: rgba(22, 163, 74, 0.12); color: #15803d; }
+  .wa-level.is-mid { background: rgba(217, 119, 6, 0.14); color: #b45309; }
+  .wa-level.is-bad { background: rgba(220, 38, 38, 0.12); color: #b91c1c; }
+  body.dark .wa-level.is-good { color: #4ade80; }
+  body.dark .wa-level.is-mid { color: #fbbf24; }
+  body.dark .wa-level.is-bad { color: #f87171; }
+  .wa-meter { height: 6px; border-radius: 999px; background: var(--color-surface); border: 1px solid var(--color-border-light); overflow: hidden; }
+  .wa-meter span { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--color-accent); transition: width 0.25s; }
+  .wa-meter span.is-good { background: #16a34a; }
+  .wa-meter span.is-mid { background: #d97706; }
+  .wa-meter span.is-bad { background: #dc2626; }
+  .wa-tips, .wa-long ul, .wa-fc-ex { margin: 0; padding-left: 16px; display: grid; gap: 4px; font-size: 12px; line-height: 1.45; color: var(--color-text-secondary); }
+  .wa-tips:empty { display: none; }
+  .wa-long { display: flex; flex-direction: column; gap: 4px; }
+  .wa-long[hidden] { display: none; }
+  .wa-long button { all: unset; display: block; cursor: pointer; color: var(--color-text-primary); text-decoration: underline; text-decoration-color: var(--color-border-light); text-underline-offset: 2px; }
+  .wa-long button:hover, .wa-long button:focus-visible { text-decoration-color: currentColor; }
+  .wa-long button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; border-radius: 3px; }
+  .wa-fc-main b { font-size: 15px; font-weight: 700; color: var(--color-text-primary); font-variant-numeric: tabular-nums; }
+  .wa-fc-ex a { color: var(--color-text-primary); text-decoration: underline; text-decoration-color: var(--color-border-light); text-underline-offset: 2px; }
+  .wa-fc-ex:empty { display: none; }
+  .wa-flash { outline: 2px solid #d97706 !important; outline-offset: 3px; border-radius: 4px; transition: outline-color 0.6s; }
 </style>
 
 <script>
@@ -151,12 +201,90 @@
       render(d);
     })));
 
+    renderReadability(d.readability);
+    renderForecast(d.forecast);
+
     // Ringkasan
     summary = d.summary || '';
     $('wa-summary').disabled = !summary;
 
     const acc = d.categoryAccuracy;
-    if (acc) $('wa-foot').textContent = `Ringkasan: TextRank · Kategori: Naive Bayes (tepat di 3 saran teratas ${Math.round(acc.top3 * 100)}% dari ${acc.tested} berita uji) · Tag: k-NN · Berita mirip: cosine similarity`;
+    if (acc) $('wa-foot').textContent = `Ringkasan: TextRank · Kategori: Naive Bayes (tepat di 3 saran teratas ${Math.round(acc.top3 * 100)}% dari ${acc.tested} berita uji) · Tag: k-NN · Berita mirip: cosine similarity · Perkiraan pembaca: k-NN berbobot`;
+  }
+
+  const num = (n: number) => Math.round(n).toLocaleString('id-ID');
+  const levelClass: Record<string, string> = { mudah: 'is-good', sedang: 'is-mid', sulit: 'is-bad' };
+
+  // Skor keterbacaan (backend nlp/readability.go): 0–100, ≥ 75 mudah, 55–74 sedang, < 55 sulit
+  function renderReadability(r: any) {
+    $('wa-read-group').hidden = !r;
+    if (!r) return;
+    const cls = levelClass[r.level] || '';
+    $('wa-read-score').textContent = String(r.score);
+    const level = $('wa-read-level');
+    level.className = `wa-level ${cls}`;
+    level.textContent = r.level === 'mudah' ? 'Mudah dibaca' : r.level === 'sedang' ? 'Cukup mudah' : 'Sulit dibaca';
+    $('wa-read-stats').textContent = `${num(r.words)} kata · ${r.paragraphs} paragraf · rata-rata ${String(r.avgSentence).replace('.', ',')} kata/kalimat`;
+    const bar = $('wa-read-bar');
+    bar.className = cls;
+    bar.style.width = `${Math.max(3, r.score)}%`;
+    $('wa-read-tips').replaceChildren(...(r.tips || []).map((t: string) => Object.assign(document.createElement('li'), { textContent: t })));
+    const longest: string[] = r.longest || [];
+    $('wa-read-long').hidden = longest.length === 0;
+    $('wa-read-long-list').replaceChildren(...longest.map((s) => {
+      const li = document.createElement('li');
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = s;
+      b.addEventListener('click', () => focusSentence(s));
+      li.append(b);
+      return li;
+    }));
+  }
+
+  // Menuju paragraf yang memuat kalimat itu dan menandainya sebentar
+  function focusSentence(s: string) {
+    const norm = (t: string) => t.replace(/\s+/g, ' ').trim();
+    const probe = norm(s.replace(/…$/, '')).slice(0, 50);
+    const el = blocks && [...blocks.querySelectorAll<HTMLElement>('[contenteditable="true"]')].find((e) => norm(e.textContent || '').includes(probe));
+    if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    el.classList.add('wa-flash');
+    setTimeout(() => el.classList.remove('wa-flash'), 1800);
+  }
+
+  // Perkiraan pembaca 7 hari pertama (backend handlers/forecast.go)
+  function renderForecast(f: any) {
+    $('wa-fc-group').hidden = !f;
+    if (!f) return;
+    const ratioEl = $('wa-fc-ratio');
+    const ex = $('wa-fc-ex');
+    ex.replaceChildren();
+    if (f.basis === 'kosong') {
+      $('wa-fc-range').textContent = 'Belum bisa diperkirakan';
+      ratioEl.hidden = true;
+      $('wa-fc-basis').textContent = 'Data tayangan harian belum cukup. Perkiraan muncul setelah ada berita yang sudah terbit lebih dari 8 hari.';
+      return;
+    }
+    $('wa-fc-range').textContent = f.low === f.high ? `±${num(f.median)} pembaca` : `${num(f.low)}–${num(f.high)} pembaca`;
+    const ratio = Number(f.ratio || 0);
+    ratioEl.hidden = f.basis !== 'mirip' || !ratio;
+    ratioEl.className = `wa-level ${ratio >= 1.25 ? 'is-good' : ratio <= 0.8 ? 'is-bad' : ''}`;
+    ratioEl.textContent = ratio >= 1.25 ? `${String(ratio).replace('.', ',')}× rata-rata situs` : ratio <= 0.8 ? 'di bawah rata-rata situs' : 'sekitar rata-rata situs';
+    let basis = f.basis === 'mirip'
+      ? `Median ${num(f.median)}, dari ${f.samples} berita terbit yang isinya mirip (ditimbang menurut kemiripan). Rata-rata situs: ${num(f.siteMedian)}.`
+      : `Belum ada cukup berita mirip, jadi dipakai sebaran ${num(f.samples)} berita di seluruh situs (median ${num(f.median)}).`;
+    if (f.quality != null && f.siteQuality != null) {
+      basis += ` Kualitas baca topik ini ${Math.round(f.quality * 100)}% (situs ${Math.round(f.siteQuality * 100)}%).`;
+    }
+    $('wa-fc-basis').textContent = basis;
+    ex.replaceChildren(...(f.examples || []).map((x: any) => {
+      const li = document.createElement('li');
+      const a = document.createElement('a');
+      a.href = `/berita/${x.slug}`; a.target = '_blank'; a.rel = 'noopener'; a.textContent = x.title;
+      li.append(a, ` — ${num(x.views)} pembaca`);
+      return li;
+    }));
   }
 
   async function analyze(force = false) {

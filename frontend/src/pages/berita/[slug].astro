@@ -36,7 +36,7 @@ if (related.length < 6) {
 const readAlso = related.slice(0, 2);
 const moreNews = related.slice(2, 8);
 
-const [trendingNews, sidePosters, carouselBanners, contentAds, wideAds, storyRes] = await Promise.all([
+const [trendingNews, sidePosters, carouselBanners, contentAds, wideAds, storyRes, nextRes] = await Promise.all([
   getTrending().catch(() => []),
   bannersAt("kanan"),
   bannersAt("carousel"),
@@ -44,7 +44,19 @@ const [trendingNews, sidePosters, carouselBanners, contentAds, wideAds, storyRes
   bannersAt("tengah"),
   // "Ikuti perkembangan": berita lain tentang peristiwa yang sama (backend stories.go)
   apiFind(`/news/${article.id}/story`).catch(() => null),
+  // "Baca selanjutnya": calon berita berikutnya beserta alasannya (backend next_read.go)
+  apiFind(`/news/${article.id}/next?limit=6`).catch(() => null),
 ]);
+// Calon yang sudah tampil sebagai "Baca Juga" di tengah berita atau di Berita Terkait diletakkan
+// paling belakang (kecuali kelanjutan peristiwa); browser lalu melewati yang sudah pernah dibaca.
+const shownIds = new Set(related.slice(0, 8).map((n) => n.id));
+type NextItem = News & { reason: string };
+const nextAll: NextItem[] = (Array.isArray(nextRes) ? nextRes : [])
+  .map((x: any) => ({ ...normalizeNews(x), reason: String(x.reason || "") }))
+  .filter((n: NextItem) => n.id && n.id !== article.id && n.slug);
+const nextFresh = (n: NextItem) => n.reason === "Kelanjutan peristiwa ini" || !shownIds.has(n.id);
+const nextItems = [...nextAll.filter(nextFresh), ...nextAll.filter((n) => !nextFresh(n))];
+const nextFirst = nextItems[0];
 type StoryItem = { id: number; slug: string; title: string; createdAt: string; current: boolean };
 const story: { label: string; size: number; items: StoryItem[] } | null =
   storyRes?.story && Array.isArray(storyRes.story.items) && storyRes.story.items.length >= 2 ? storyRes.story : null;
@@ -190,6 +202,28 @@ const shortDate = (d: string) =>
       )}
 
       <div class="article-content article-body" id="article-content" data-read-time={article.readTime} set:html={contentHtml}></div>
+
+      {nextFirst && (
+        <section
+          class="next-read"
+          id="next-read"
+          data-reco="next"
+          aria-label="Baca selanjutnya"
+          data-items={JSON.stringify(nextItems.map((n) => ({ id: n.id, slug: n.slug, title: n.title, imageUrl: n.imageUrl, readTime: n.readTime, reason: n.reason })))}
+        >
+          <a class="next-read-card" href={`/berita/${nextFirst.slug}`}>
+            <span class="next-read-img">
+              <img src={nextFirst.imageUrl} alt="" loading="lazy" onerror={`this.onerror=null;this.src='${FALLBACK_IMAGE}';`} />
+            </span>
+            <span class="next-read-body">
+              <span class="next-read-kicker">Baca selanjutnya</span>
+              <span class="next-read-title">{nextFirst.title}</span>
+              <span class="next-read-meta"><span class="next-read-reason">{nextFirst.reason}</span><span class="next-read-time"> · {nextFirst.readTime} mnt baca</span></span>
+            </span>
+            <span class="next-read-arrow" aria-hidden="true">→</span>
+          </a>
+        </section>
+      )}
 
       {wideAds.length > 0 && (
         <div class="article-bottom-ads">
@@ -438,6 +472,38 @@ const shortDate = (d: string) =>
   .story-title { font-size: var(--text-sm); line-height: 1.5; color: var(--color-text-primary); text-decoration: none; font-weight: 600; }
   a.story-title:hover { color: var(--color-accent); text-decoration: underline; }
   .is-current .story-title em { font-style: normal; font-weight: 400; color: var(--color-text-muted); }
+
+  /* Baca selanjutnya: satu berita besar di akhir isi */
+  .next-read { margin: var(--space-6) 0; }
+  .next-read-card {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    padding: var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg, 12px);
+    background: var(--color-bg-card);
+    color: inherit;
+    text-decoration: none;
+    transition: border-color var(--transition-fast, 0.15s), box-shadow var(--transition-fast, 0.15s);
+  }
+  .next-read-card:hover { border-color: var(--color-accent); box-shadow: 0 8px 22px rgba(15, 23, 42, 0.08); }
+  .next-read-card:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+  .next-read-img { flex: none; width: 168px; aspect-ratio: 16 / 10; overflow: hidden; border-radius: var(--radius-md); background: var(--color-bg-hover); }
+  .next-read-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .next-read-body { flex: 1; min-width: 0; display: grid; gap: 4px; }
+  .next-read-kicker { font-size: var(--text-xs); font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-accent); }
+  .next-read-title { font-size: var(--text-lg, 1.125rem); font-weight: 800; line-height: 1.35; color: var(--color-text-primary); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .next-read-card:hover .next-read-title { color: var(--color-accent); }
+  .next-read-meta { font-size: var(--text-xs); color: var(--color-text-muted); }
+  .next-read-reason { font-weight: 600; color: var(--color-text-secondary); }
+  .next-read-arrow { flex: none; font-size: 1.4rem; color: var(--color-accent); padding-right: var(--space-2); }
+  @media (max-width: 600px) {
+    .next-read-card { gap: var(--space-3); padding: var(--space-2); }
+    .next-read-img { width: 104px; }
+    .next-read-title { font-size: var(--text-base, 1rem); }
+    .next-read-arrow { display: none; }
+  }
 
   /* Inti berita */
   .key-points {
@@ -753,7 +819,29 @@ const shortDate = (d: string) =>
 <script>
   import { API_BASE } from "../../lib/config";
   import { getSessionUser } from "../../lib/session";
-  import { rememberRead, trackReading } from "../../lib/reader";
+  import { readHistory, rememberRead, trackReading } from "../../lib/reader";
+
+  // "Baca selanjutnya": lewati berita yang sudah pernah dibaca di perangkat ini
+  const nextBox = document.getElementById("next-read");
+  if (nextBox) {
+    try {
+      type Next = { id: number; slug: string; title: string; imageUrl: string; readTime: number; reason: string };
+      const items: Next[] = JSON.parse(nextBox.dataset.items || "[]");
+      const read = new Set(readHistory().map((e) => e.id));
+      const pick = items.find((n) => !read.has(n.id));
+      if (pick && pick.id !== items[0]?.id) {
+        const q = <T extends Element>(sel: string) => nextBox.querySelector<T>(sel);
+        const link = q<HTMLAnchorElement>(".next-read-card");
+        const img = q<HTMLImageElement>(".next-read-img img");
+        if (link) link.href = `/berita/${pick.slug}`;
+        if (img) img.src = pick.imageUrl;
+        q(".next-read-title")!.textContent = pick.title;
+        q(".next-read-reason")!.textContent = pick.reason;
+        q(".next-read-time")!.textContent = ` · ${pick.readTime} mnt baca`;
+      }
+      nextBox.dataset.pick = String(pick?.id ?? items[0]?.id ?? "");
+    } catch {}
+  }
 
   // Tautan bagikan memakai alamat halaman sebenarnya
   const pageUrl = window.location.href.split("#")[0];

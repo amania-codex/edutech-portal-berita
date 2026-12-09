@@ -172,7 +172,7 @@ function watch() {
 
 // ---------- fetch: server tak terjangkau / galat 5xx ----------
 // Permintaan latar belakang (penghitung, status) tidak perlu mengganggu pengunjung
-const QUIET = /\/(view|engagement|news\/for-you|reco\/track|banners\/track|user\/history|auth\/google\/status|auth\/me|auth\/profile|auth\/session|user\/recommendations|user\/bookmarks\/\d+|news\/assist|news\/best-time|headlines\/(?:active|track))(\?|$)/;
+const QUIET = /\/(view|engagement|news\/for-you|reco\/track|banners\/track|user\/history|auth\/google\/status|auth\/me|auth\/profile|auth\/session|user\/recommendations|user\/bookmarks\/\d+|news\/assist|news\/best-time|news\/\d+\/next|search\/suggest|headlines\/(?:active|track))(\?|$)/;
 
 function wrapFetch() {
   const original = window.fetch.bind(window);

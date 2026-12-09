@@ -42,11 +42,15 @@ type SearchIndex struct {
 	postings map[string][]hit
 	words    map[string]int // kata asli (belum di-stem) → frekuensi, untuk koreksi ejaan
 	byLen    map[int][]string
+	// kosakata judul & tag (untuk saran saat mengetik): kata → jumlah, dan pasangan kata berurutan
+	titleWords map[string]int
+	titleNext  map[string]map[string]int
 }
 
 // BuildSearchIndex membangun indeks dari daftar berita.
 func BuildSearchIndex(docs []SearchDoc) *SearchIndex {
-	idx := &SearchIndex{postings: map[string][]hit{}, words: map[string]int{}, byLen: map[int][]string{}}
+	idx := &SearchIndex{postings: map[string][]hit{}, words: map[string]int{}, byLen: map[int][]string{},
+		titleWords: map[string]int{}, titleNext: map[string]map[string]int{}}
 	var total float64
 	for i, d := range docs {
 		tf := map[string]float64{}
@@ -65,6 +69,10 @@ func BuildSearchIndex(docs []SearchDoc) *SearchIndex {
 		}
 		add(d.Title, 3)
 		add(strings.ReplaceAll(d.Tags, ",", " "), 2)
+		idx.addTitlePhrases(d.Title)
+		for _, tag := range strings.Split(d.Tags, ",") {
+			idx.addTitlePhrases(tag)
+		}
 		add(d.Text, 1)
 		idx.ids = append(idx.ids, d.ID)
 		idx.docLen = append(idx.docLen, float32(length))

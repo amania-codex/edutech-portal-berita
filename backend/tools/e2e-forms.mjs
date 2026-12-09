@@ -162,10 +162,62 @@ try {
   check('berita: tombol bagikan berisi alamat halaman', (await ev(`(() => { const wa = document.querySelector('a[data-share="wa"]'); return !!wa && wa.href.startsWith('https://wa.me/') && wa.href.includes(encodeURIComponent(location.pathname)); })()`)) === true);
   check('berita: Berita Terkait tampil', (await ev(`document.querySelectorAll('.related-card').length`)) > 0);
 
+  // --- Asisten penulisan: skor keterbacaan & perkiraan pembaca
+  {
+    await go('/dashboard/news/create/');
+    const longSentence = 'Dalam rangka meningkatkan kualitas pendidikan karakter yang berkesinambungan di seluruh satuan pendidikan dinas pendidikan kabupaten bersama para pemangku kepentingan menyelenggarakan rangkaian kegiatan pelatihan pengembangan profesionalitas guru yang diikuti ratusan peserta dari berbagai kecamatan.';
+    const para = `Dinas pendidikan menggelar pelatihan guru di Purbalingga. Kegiatan berlangsung tiga hari. ${longSentence} Peserta mendapat sertifikat. Kepala dinas membuka acara secara langsung.`;
+    await ev(`(() => { const t = document.getElementById('post-title'); t.textContent = 'Pelatihan Guru Uji Keterbacaan ${run}'; t.dispatchEvent(new Event('input')); const b = document.querySelector('.block-para'); b.innerHTML = ${js(para.repeat(3))}; b.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+    check('asisten: skor keterbacaan tampil', await until(`!document.getElementById('wa-read-group').hidden && /^\\d+$/.test(document.getElementById('wa-read-score').textContent) && document.getElementById('wa-read-level').textContent.length > 0`, 12000));
+    check('asisten: kalimat terpanjang ditunjukkan & bisa dituju', (await ev(`(() => { const b = document.querySelector('#wa-read-long-list button'); if (!b || document.getElementById('wa-read-long').hidden) return false; b.click(); return !!document.querySelector('.block-para.wa-flash'); })()`)) === true);
+    check('asisten: perkiraan pembaca tampil', (await ev(`!document.getElementById('wa-fc-group').hidden && document.getElementById('wa-fc-range').textContent.length > 0 && document.getElementById('wa-fc-basis').textContent.length > 0`)) === true);
+  }
+
   // --- Ikuti perkembangan: linimasa peristiwa (kasus Bank Mantap diberitakan berhari-hari)
   await go('/berita/polisi-blokir-aset-eks-pegawai-bank-mantap-purwokerto');
   check('berita: linimasa "Ikuti Perkembangan" tampil, berita ini ditandai', (await ev(`(() => { const s = document.getElementById('story-timeline'); if (!s) return false; const li = s.querySelectorAll('.story-list li'); const cur = s.querySelectorAll('.story-list li.is-current'); return li.length >= 3 && cur.length === 1 && !cur[0].querySelector('a') && s.querySelectorAll('.story-list a').length === li.length - 1; })()`)) === true);
   check('berita: linimasa urut tanggal', (await ev(`(() => { const t = [...document.querySelectorAll('#story-timeline time')].map((x) => Date.parse(x.getAttribute('datetime'))); return t.length >= 3 && t.every((v, i) => i === 0 || v >= t[i - 1]); })()`)) === true);
+
+  // --- Baca selanjutnya: satu kartu sesudah isi berita, melewati berita yang sudah dibaca
+  {
+    const storyPath = '/berita/polisi-blokir-aset-eks-pegawai-bank-mantap-purwokerto';
+    const info = await ev(`(() => { const s = document.getElementById('next-read'); if (!s) return null; const items = JSON.parse(s.dataset.items || '[]'); const a = s.querySelector('a.next-read-card'); return { after: s.previousElementSibling?.id, reco: s.dataset.reco, href: a?.getAttribute('href'), title: s.querySelector('.next-read-title')?.textContent, reason: s.querySelector('.next-read-reason')?.textContent, items }; })()`);
+    check('baca selanjutnya: kartu tampil tepat sesudah isi berita, berisi alasan', !!info && info.after === 'article-content' && info.reco === 'next' && info.items.length >= 2 && info.href === `/berita/${info.items[0].slug}` && !!info.title && !!info.reason, info);
+    if (info?.items?.length >= 2) {
+      // tandai calon pertama sudah dibaca → kartu menunjuk calon berikutnya
+      await ev(`(() => { const h = JSON.parse(localStorage.getItem('readHistory') || '[]'); localStorage.setItem('readHistory', JSON.stringify([{ id: ${info.items[0].id}, t: Date.now(), q: 0.9 }, ...h])); return true; })()`);
+      await go(storyPath);
+      const href = await ev(`document.querySelector('#next-read a.next-read-card')?.getAttribute('href')`);
+      check('baca selanjutnya: berita yang sudah dibaca dilewati', href === `/berita/${info.items[1].slug}` && (await text('#next-read .next-read-title')) === info.items[1].title, { href, want: info.items[1].slug });
+      await ev(`localStorage.removeItem('readHistory')`);
+    }
+  }
+
+  // --- Saran pencarian saat mengetik (halaman Cari & kolom cari di navbar)
+  {
+    const type = (sel, value) => ev(`(() => { const e = document.querySelector(${js(sel)}); e.focus(); e.value = ${js(value)}; e.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+    const key = (sel, k) => ev(`(() => { document.querySelector(${js(sel)}).dispatchEvent(new KeyboardEvent('keydown', { key: ${js(k)}, bubbles: true, cancelable: true })); return true; })()`);
+    const box = `[...document.querySelectorAll('.ss-box')].find((b) => !b.hidden)`;
+    await go('/cari');
+    await type('#searchQuery', 'pendi');
+    check('cari: saran muncul saat mengetik', await until(`(() => { const b = ${box}; return !!b && [...b.querySelectorAll('.ss-query')].some((o) => o.textContent.includes('pendidikan')) && b.querySelectorAll('.ss-article a[href^="/berita/"]').length > 0; })()`, 8000));
+    check('cari: kotak saran terhubung ke kolom (aksesibilitas)', (await ev(`(() => { const i = document.getElementById('searchQuery'); return i.getAttribute('role') === 'combobox' && i.getAttribute('aria-expanded') === 'true' && !!document.getElementById(i.getAttribute('aria-controls')); })()`)) === true);
+    await key('#searchQuery', 'ArrowDown');
+    check('cari: panah bawah memilih saran pertama', (await ev(`(() => { const i = document.getElementById('searchQuery'); const id = i.getAttribute('aria-activedescendant'); return !!id && document.getElementById(id)?.getAttribute('aria-selected') === 'true'; })()`)) === true);
+    const picked = await ev(`document.getElementById(document.getElementById('searchQuery').getAttribute('aria-activedescendant')).querySelector('.ss-q')?.textContent || ''`);
+    await key('#searchQuery', 'Enter');
+    check('cari: Enter membuka hasil untuk saran yang dipilih', !!picked && (await until(`location.pathname === '/cari' && new URLSearchParams(location.search).get('q') === ${js(picked)}`, 8000)), picked);
+    await until(`document.readyState === 'complete'`);
+    await type('#searchQuery', 'pendidkan');
+    check('cari: salah ketik → "Maksud Anda"', await until(`(() => { const b = ${box}; return !!b && (b.querySelector('.ss-fix-text')?.textContent || '') === 'pendidikan'; })()`, 8000));
+    await key('#searchQuery', 'Escape');
+    check('cari: Esc menutup saran', (await ev(`!(${box}) && document.getElementById('searchQuery').getAttribute('aria-expanded') === 'false'`)) === true);
+    await go('/');
+    await click('#searchToggle');
+    await type('#searchInput', 'unsoed ka');
+    check('navbar: saran pencarian juga di kolom cari atas', await until(`(() => { const b = ${box}; return !!b && [...b.querySelectorAll('.ss-q')].some((o) => o.textContent.startsWith('unsoed ka')); })()`, 8000));
+    await key('#searchInput', 'Escape');
+  }
 
   // --- Pilihan untuk Anda dari riwayat baca di perangkat ini + laporan kualitas baca
   {
@@ -472,6 +524,12 @@ try {
   // ================= PENGGUNA =================
   const userEmail = `pembaca-${run}@contoh.id`;
   await go('/register');
+  check('daftar: tautan Kebijakan Privasi menuju halamannya', (await ev(`[...document.querySelectorAll('a')].some((a) => a.textContent.trim() === 'Kebijakan Privasi' && a.getAttribute('href') === '/halaman/kebijakan-privasi')`)) === true);
+  {
+    const pv = await pageHas('/halaman/kebijakan-privasi', 'Data yang tersimpan di perangkat Anda');
+    check('halaman Kebijakan Privasi tampil', pv.status === 200 && pv.has, pv);
+    check('footer: tautan Kebijakan Privasi', (await pageHas('/', 'href="/halaman/kebijakan-privasi"')).has);
+  }
   await fill('#name', 'Pembaca Uji');
   await fill('#email', userEmail);
   await fill('#password', 'rahasia-awal-1');

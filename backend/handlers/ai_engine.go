@@ -350,6 +350,10 @@ func AssistNews(c *fiber.Ctx) error {
 	if len([]rune(plain)) >= 80 {
 		out["summary"] = nlp.Summarize(plain, 2, 260)
 	}
+	// skor keterbacaan (paragraf dipertahankan sebagai baris, lihat nlp/readability.go)
+	if len(strings.Fields(plain)) >= 30 {
+		out["readability"] = nlp.ReadabilityOf(plain)
+	}
 	if strings.TrimSpace(in.Title+plain) == "" {
 		return c.JSON(out)
 	}
@@ -383,17 +387,11 @@ func AssistNews(c *fiber.Ctx) error {
 	// Tag (k-NN) & berita mirip (cosine) dari vektor TF-IDF
 	if idx := currentIndex(); idx != nil {
 		vec := idx.vectorize(in.Title, in.Tags, "", in.Content)
-		type nb struct {
-			id  uint
-			sim float64
+		near := sortedNear(idx, vec, in.ExcludeID, 0.05)
+		// prediksi pembaca 7 hari pertama dari berita mirip (lihat forecast.go)
+		if len([]rune(plain)) >= 200 {
+			out["forecast"] = forecastFor(idx, near)
 		}
-		var near []nb
-		for id, s := range idx.scoreVec(vec) {
-			if id != in.ExcludeID && s > 0.05 {
-				near = append(near, nb{id, s})
-			}
-		}
-		sort.Slice(near, func(i, j int) bool { return near[i].sim > near[j].sim })
 		if len(near) > 15 {
 			near = near[:15]
 		}
