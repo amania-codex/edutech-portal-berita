@@ -185,10 +185,14 @@ try {
     check('baca selanjutnya: kartu tampil tepat sesudah isi berita, berisi alasan', !!info && info.after === 'article-content' && info.reco === 'next' && info.items.length >= 2 && info.href === `/berita/${info.items[0].slug}` && !!info.title && !!info.reason, info);
     if (info?.items?.length >= 2) {
       // tandai calon pertama sudah dibaca → kartu menunjuk calon berikutnya
-      await ev(`(() => { const h = JSON.parse(localStorage.getItem('readHistory') || '[]'); localStorage.setItem('readHistory', JSON.stringify([{ id: ${info.items[0].id}, t: Date.now(), q: 0.9 }, ...h])); return true; })()`);
+      const readId = info.items[0].id;
+      await ev(`(() => { const h = JSON.parse(localStorage.getItem('readHistory') || '[]'); localStorage.setItem('readHistory', JSON.stringify([{ id: ${readId}, t: Date.now(), q: 0.9 }, ...h])); window.__halamanLama = 1; return true; })()`);
+      // alamatnya sama → tunggu sampai dokumen benar-benar baru (go() hanya membandingkan alamat)
       await go(storyPath);
-      const href = await ev(`document.querySelector('#next-read a.next-read-card')?.getAttribute('href')`);
-      check('baca selanjutnya: berita yang sudah dibaca dilewati', href === `/berita/${info.items[1].slug}` && (await text('#next-read .next-read-title')) === info.items[1].title, { href, want: info.items[1].slug });
+      await until(`!window.__halamanLama && document.readyState === 'complete' && !!document.getElementById('next-read')?.dataset.pick`, 10000);
+      // daftar calon bisa berubah bila indeks rekomendasi baru dibangun ulang → bandingkan dengan daftar halaman baru
+      const got = await ev(`(() => { const s = document.getElementById('next-read'); const items = JSON.parse(s.dataset.items || '[]'); const read = new Set(JSON.parse(localStorage.getItem('readHistory') || '[]').map((e) => e.id)); const want = items.find((n) => !read.has(n.id)); return { href: s.querySelector('a.next-read-card')?.getAttribute('href'), title: s.querySelector('.next-read-title')?.textContent, want }; })()`);
+      check('baca selanjutnya: berita yang sudah dibaca dilewati', !!got?.want && got.href === `/berita/${got.want.slug}` && got.title === got.want.title && got.href !== `/berita/${info.items[0].slug}`, got);
       await ev(`localStorage.removeItem('readHistory')`);
     }
   }
