@@ -161,6 +161,64 @@ import '../../styles/admin.css';
       </p>
       <div class="table-wrap" id="reco-ctr"><p class="muted">Memuat...</p></div>
     </section>
+
+    <!-- 9. Inti berita -->
+    <section class="card card-pad">
+      <h3 class="card-title">9. Inti Berita untuk Pembaca: TextRank + Penyaring Kemiripan</h3>
+      <p class="algo-desc">
+        Di atas isi setiap berita panjang tampil kotak <b>Inti berita</b>: 2–3 kalimat terpenting. Kalimat diberi skor TextRank
+        (kalimat yang paling banyak "disetujui" kalimat lain), lalu dipilih yang tertinggi dengan syarat panjangnya wajar, bukan keterangan foto,
+        dateline, "baca juga", atau nama penulis, dan tidak terlalu mirip dengan poin yang sudah terpilih (Jaccard &lt; 0,5).
+        Poin ditampilkan sesuai urutan di naskah. Berita pendek (kurang dari 6 kalimat atau 150 kata) tidak diberi ringkasan.
+        Hasilnya disimpan dan dihitung ulang otomatis begitu berita disunting.
+      </p>
+      <p class="algo-formula">poin = TextRank teratas, panjang 40–320 huruf, Jaccard(poin, poin lain) &lt; 0,5, maks. 3</p>
+    </section>
+
+    <!-- 10. Jam terbit terbaik -->
+    <section class="card card-pad">
+      <h3 class="card-title">10. Jam Terbit Terbaik: Pola Jam Baca × Persaingan Berita</h3>
+      <p class="algo-desc">
+        Saat menjadwalkan berita, editor mendapat saran 3 jam terbit. Setiap tayangan dicatat per kategori dan per jam (WIB). Berita yang terbit
+        pada jam <i>h</i> paling banyak dibaca di jam-jam berikutnya lalu meredup, jadi jangkauan jam <i>h</i> = jumlah porsi pembaca jam-jam
+        sesudahnya (meluruh e<sup>−k/6</sup>), dibagi banyaknya berita lain yang biasa terbit di jam itu. Pola kategori yang datanya masih sedikit
+        dihaluskan ke pola seluruh situs (prior Bayes, m = 200 tayangan). Data 28 hari terakhir.
+      </p>
+      <p class="algo-formula">jangkauan(h) = Σ<sub>k=0..23</sub> e<sup>−k/6</sup> · S(h+k) / (1 + C(h+k)),&nbsp; S(j) = (v<sub>kat</sub>(j) + m · P(j)) / (N<sub>kat</sub> + m)</p>
+      <p class="muted" id="bt-meta"></p>
+      <div class="hours-chart" id="bt-chart" role="img" aria-label="Skor jangkauan per jam terbit"></div>
+      <p class="hours-best" id="bt-best"></p>
+    </section>
+
+    <!-- 11. Pengelompokan peristiwa -->
+    <section class="card card-pad">
+      <h3 class="card-title">11. Pengelompokan Peristiwa: Topic Detection &amp; Tracking</h3>
+      <p class="algo-desc">
+        Berita-berita tentang satu kejadian (mis. kasus yang diberitakan berhari-hari) dikelompokkan otomatis. Berita diproses urut waktu terbit dan
+        dibandingkan (cosine TF-IDF) dengan <b>pusat</b> setiap peristiwa yang masih aktif. Bila cukup mirip, berita bergabung dan pusatnya diperbarui;
+        bila tidak, berita membuka peristiwa baru. Peristiwa tetap aktif selama jeda antar-beritanya tidak lebih dari 7 hari. Peristiwa dengan
+        minimal 3 berita tampil sebagai linimasa <b>Ikuti Perkembangan</b> di halaman berita, dan Berita Terkait dibatasi paling banyak 2 berita
+        per peristiwa agar tidak berisi kabar yang itu-itu saja. Nama peristiwa diambil dari tag yang dipakai mayoritas anggotanya, atau judul
+        berita yang paling mewakili.
+      </p>
+      <p class="algo-formula">gabung bila cos(berita, pusat peristiwa) ≥ τ, τ = <span id="st-tau">0,30</span>; aktif bila jeda ≤ 7 hari</p>
+      <p class="muted" id="st-meta"></p>
+      <div class="table-wrap" id="st-list"><p class="muted">Memuat...</p></div>
+    </section>
+
+    <!-- 12. Uji A/B judul -->
+    <section class="card card-pad">
+      <h3 class="card-title">12. Uji A/B Judul: Thompson Sampling dengan Hadiah "Baca Berkualitas"</h3>
+      <p class="algo-desc">
+        Redaksi dapat memberi satu <b>judul alternatif</b> di editor. Setiap pembaca melihat salah satu judul di kartu berita, dipilih dengan
+        Thompson Sampling: ambil satu sampel Beta untuk tiap judul, pakai yang terbesar (tetap sama selama satu sesi). Hadiahnya bukan sekadar
+        klik, melainkan <b>klik yang diikuti baca berkualitas</b> (kualitas baca ≥ 0,5), sehingga judul umpan klik yang langsung ditinggal
+        pembaca tidak akan menang. Judul yang unggul otomatis makin sering tampil. Pemenang diumumkan bila tiap judul sudah tayang minimal
+        100 kali dan peluang unggulnya ≥ 95%; editor lalu bisa memakai judul pemenang dengan sekali klik.
+      </p>
+      <p class="algo-formula">sampel<sub>i</sub> ~ Beta(1 + baca baik<sub>i</sub>, 1 + tayang<sub>i</sub> − baca baik<sub>i</sub>),&nbsp; tampilkan judul dengan sampel terbesar</p>
+      <div class="table-wrap" id="hl-list"><p class="muted">Memuat...</p></div>
+    </section>
   </div>
 </DashboardLayout>
 
@@ -172,7 +230,7 @@ import '../../styles/admin.css';
   .algo .tile small { font-size: 12px; color: var(--color-text-muted); }
   .algo .algo-tiles-in { margin-top: 8px; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
   /* tabel berisi judul berita: di layar sempit digeser ke samping, jangan diperas per kata */
-  .algo :is(#eng-top, #trend-list, #reco-ctr) table { min-width: 600px; }
+  .algo :is(#eng-top, #trend-list, #reco-ctr, #st-list, #hl-list) table { min-width: 600px; }
   .algo :is(#eng-top, #trend-list) td:first-child { min-width: 240px; }
   .algo .spark { display: inline-flex; align-items: flex-end; gap: 2px; height: 18px; }
   .algo .spark i { width: 5px; border-radius: 1px; background: var(--color-accent); opacity: 0.85; }
@@ -213,6 +271,15 @@ import '../../styles/admin.css';
   .algo .ban-place h4 { margin: 0 0 6px; font-size: 13px; text-transform: capitalize; color: var(--color-text-primary); }
   .algo .chance { display: flex; align-items: center; gap: 8px; min-width: 140px; }
   .algo .chance .bar-track { flex: 1; }
+  /* grafik 24 jam: tinggi batang = skor jangkauan; 3 jam terbaik berwarna penuh */
+  .algo .hours-chart { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 2px; align-items: end; height: 120px; margin-top: 10px; padding-bottom: 18px; position: relative; border-bottom: 1px solid var(--color-border); }
+  .algo .hours-chart .hb { position: relative; height: 100%; display: flex; align-items: flex-end; cursor: default; }
+  .algo .hours-chart .hb i { display: block; width: 100%; border-radius: 4px 4px 0 0; background: var(--color-accent); opacity: 0.35; }
+  .algo .hours-chart .hb.top i { opacity: 1; }
+  .algo .hours-chart .hb:hover i { opacity: 0.8; }
+  .algo .hours-chart .hb span { position: absolute; bottom: -18px; left: 50%; transform: translateX(-50%); font-size: 10.5px; color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+  .algo .hours-best { margin: 10px 0 0; font-size: 13px; color: var(--color-text-secondary); }
+  .algo .hours-best b { color: var(--color-text-primary); }
 </style>
 
 <script>
@@ -324,9 +391,74 @@ import '../../styles/admin.css';
       });
       return daily.length ? box : make('span', '–', 'muted');
     };
+    renderBestTime(s.bestTime);
+    renderStories(s.stories);
+    renderHeadlines(s.headlines);
     el('reco-ctr').replaceChildren(
       table(['Blok', 'Tayang 7 hari', 'Klik 7 hari', 'CTR 7 hari', 'CTR 30 hari', 'Tren 14 hari'], reco.map((r) => row(r.label, num(r.impressions7), num(r.clicks7), pct(r.ctr7, 1), pct(r.ctr30, 1), spark(r.daily || [])))),
     );
+  }
+
+  // Uji A/B judul yang sedang berjalan
+  function renderHeadlines(h: any) {
+    if (!h) return;
+    const items: any[] = h.items || [];
+    const rate = (v: any) => (v.impressions ? pct(v.goodReads / v.impressions, 1) : '–');
+    const status = (e: any) => (e.winner === 1 ? 'Judul alternatif unggul' : e.winner === 0 ? 'Judul utama unggul' : 'Berjalan');
+    el('hl-list').replaceChildren(
+      items.length
+        ? table(
+            ['Berita (judul utama / alternatif)', 'Tayang', 'Baca baik', 'Peluang alternatif unggul', 'Status'],
+            items.map((e) => {
+              const titles = make('div');
+              titles.append(newsLink(e.id, e.title), make('div', e.alt, 'muted'));
+              const [a, b] = e.variants;
+              return row(titles, `${num(a.impressions)} / ${num(b.impressions)}`, `${rate(a)} / ${rate(b)}`, pct(e.chanceAlt, 0), status(e));
+            }),
+          )
+        : make('p', 'Belum ada uji judul. Isi "Judul alternatif" di editor berita untuk memulai.', 'muted'),
+    );
+  }
+
+  // Peristiwa terbaru
+  function renderStories(st: any) {
+    if (!st) return;
+    el('st-tau').textContent = dec(st.tau || 0.3);
+    el('st-meta').textContent = `${num(st.count)} peristiwa mencakup ${num(st.articles)} berita. Enam peristiwa terbaru:`;
+    const date = (iso: string) => new Date(iso).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Jakarta' });
+    const items: any[] = st.recent || [];
+    el('st-list').replaceChildren(
+      items.length
+        ? table(['Peristiwa', 'Berita', 'Rentang', 'Berita terbaru'], items.map((x) => row(x.label, num(x.size), `${date(x.firstAt)} – ${date(x.lastAt)}`, newsLink(x.latestId, x.latestTitle))))
+        : make('p', 'Belum ada peristiwa dengan minimal 3 berita.', 'muted'),
+    );
+  }
+
+  // Jam terbit terbaik (seluruh situs)
+  function renderBestTime(b: any) {
+    if (!b?.hours) return;
+    const pad = (h: number) => String(h).padStart(2, '0');
+    const top = new Set((b.best || []).map((x: any) => x.hour));
+    el('bt-meta').textContent = `${num(b.totalViews)} tayangan tercatat · ${num(b.published)} berita terbit dalam ${b.days} hari terakhir${b.enough ? '' : ' · data masih sedikit, saran masih kasar'}.`;
+    el('bt-chart').replaceChildren(
+      ...b.hours.map((h: any) => {
+        const col = make('div', undefined, 'hb' + (top.has(h.hour) ? ' top' : ''));
+        const fill = make('i');
+        fill.style.height = `${Math.max(2, h.score)}%`;
+        col.title = `Terbit ${pad(h.hour)}:00 · jangkauan ${Math.round(h.score)}/100 · porsi pembaca ${pct(h.demand, 1)} · ${dec(h.competition, 1)} berita lain/hari`;
+        col.append(fill);
+        if (h.hour % 3 === 0) col.append(make('span', pad(h.hour)));
+        return col;
+      }),
+    );
+    const best: any[] = b.best || [];
+    const line = el('bt-best');
+    line.replaceChildren('Saran terbit: ');
+    best.forEach((x, i) => {
+      if (i) line.append(', ');
+      line.append(make('b', `${pad(x.hour)}:00`), ` (${dec(x.lift, 1)}× rata-rata jam lain)`);
+    });
+    line.append('.');
   }
 
   async function load() {

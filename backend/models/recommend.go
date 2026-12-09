@@ -37,3 +37,22 @@ type RecoStat struct {
 	Impressions int64  `gorm:"not null;default:0"`
 	Clicks      int64  `gorm:"not null;default:0"`
 }
+
+// HeadlineStat — hasil uji A/B judul per varian (0 = judul utama, 1 = judul alternatif).
+// GoodReads: pembaca yang mengklik varian ini lalu membaca dengan baik (kualitas baca ≥ 0,5).
+type HeadlineStat struct {
+	ArticleID   uint  `gorm:"primaryKey;autoIncrement:false"`
+	Variant     int   `gorm:"primaryKey;autoIncrement:false"`
+	Impressions int64 `gorm:"not null;default:0"`
+	Clicks      int64 `gorm:"not null;default:0"`
+	GoodReads   int64 `gorm:"not null;default:0"`
+}
+
+// ReaderHourStat — tayangan per kategori per jam (WIB) per hari, untuk saran jam terbit terbaik.
+// Disimpan 35 hari terakhir.
+type ReaderHourStat struct {
+	Category string `gorm:"type:varchar(150);primaryKey"` // slug kategori utama
+	Day      string `gorm:"type:varchar(10);primaryKey;index"`
+	Hour     int    `gorm:"primaryKey;autoIncrement:false"`
+	Views    int64  `gorm:"not null;default:0"`
+}

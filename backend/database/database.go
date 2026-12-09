@@ -74,6 +74,8 @@ func Connect() {
 		&models.ArticleDailyView{},
 		&models.ArticleHourlyView{},
 		&models.RecoStat{},
+		&models.ReaderHourStat{},
+		&models.HeadlineStat{},
 	)
 	if err != nil {
 		log.Fatal("Failed to auto-migrate database!\n", err)

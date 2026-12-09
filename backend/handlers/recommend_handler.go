@@ -169,7 +169,7 @@ func GetRelatedNews(c *fiber.Ctx) error {
 			cd.score = (base*fresh + 0.05*popularity(idx, d.Views)) * (1 + 0.5*(idx.qualityOf(cd.id)-1))
 			list = append(list, *cd)
 		}
-		picked = pickDiverse(idx, list, limit)
+		picked = pickDiverse(idx, capPerStory(idx, list), limit)
 	}
 
 	// Kekurangan (mis. berita tanpa kata khas): berita terbaru sekategori, lalu terbaru
@@ -189,6 +189,24 @@ func GetRelatedNews(c *fiber.Ctx) error {
 		}
 	}
 	return c.JSON(liteArticlesInOrder(picked))
+}
+
+// capPerStory: satu peristiwa paling banyak 2 berita di Berita Terkait, agar tidak berisi kabar
+// yang itu-itu saja (kelanjutan peristiwa berita ini sudah tampil lengkap di "Ikuti perkembangan").
+func capPerStory(idx *recIndex, list []candidate) []candidate {
+	sort.Slice(list, func(i, j int) bool { return list[i].score > list[j].score })
+	used := map[int]int{}
+	out := list[:0]
+	for _, cd := range list {
+		if st := idx.storyOf(cd.id); st != nil {
+			if used[st.ID] >= 2 {
+				continue
+			}
+			used[st.ID]++
+		}
+		out = append(out, cd)
+	}
+	return out
 }
 
 // trendingIDs — urutan Trending:
@@ -395,6 +413,7 @@ func GetForYouGuest(c *fiber.Ctx) error {
 func recordView(id, prev uint) {
 	database.DB.Exec("INSERT INTO article_daily_views (article_id, day, views) VALUES (?, ?, 1) ON DUPLICATE KEY UPDATE views = views + 1", id, todayWIB())
 	recordHourlyView(database.DB, id)
+	recordReaderHour(id)
 	if prev == 0 || prev == id {
 		return
 	}

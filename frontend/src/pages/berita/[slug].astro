@@ -21,6 +21,8 @@ if (!raw) {
 }
 const article = normalizeNews(raw);
 const editor = String(raw.updatedByName || "").trim();
+// Inti berita: 2–3 kalimat terpenting pilihan TextRank (backend nlp/keypoints.go); kosong untuk berita pendek
+const keyPoints: string[] = Array.isArray(raw.keyPoints) ? raw.keyPoints.filter((p: unknown) => typeof p === "string" && p) : [];
 
 // Rekomendasi (kemiripan isi + "pembaca juga membaca", lihat backend recommend_*.go):
 // 2 untuk "Baca Juga", sisanya "Berita Terkait". Bila gagal: berita terbaru sekategori.
@@ -34,13 +36,20 @@ if (related.length < 6) {
 const readAlso = related.slice(0, 2);
 const moreNews = related.slice(2, 8);
 
-const [trendingNews, sidePosters, carouselBanners, contentAds, wideAds] = await Promise.all([
+const [trendingNews, sidePosters, carouselBanners, contentAds, wideAds, storyRes] = await Promise.all([
   getTrending().catch(() => []),
   bannersAt("kanan"),
   bannersAt("carousel"),
   bannersAt("konten"),
   bannersAt("tengah"),
+  // "Ikuti perkembangan": berita lain tentang peristiwa yang sama (backend stories.go)
+  apiFind(`/news/${article.id}/story`).catch(() => null),
 ]);
+type StoryItem = { id: number; slug: string; title: string; createdAt: string; current: boolean };
+const story: { label: string; size: number; items: StoryItem[] } | null =
+  storyRes?.story && Array.isArray(storyRes.story.items) && storyRes.story.items.length >= 2 ? storyRes.story : null;
+const storyDate = (iso: string) =>
+  new Date(iso).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" });
 
 const prepared = prepareArticle(article.content, article.imageUrl);
 const contentHtml = insertContentAds(
@@ -171,6 +180,15 @@ const shortDate = (d: string) =>
         </figure>
       )}
 
+      {keyPoints.length > 0 && (
+        <aside class="key-points" id="key-points" aria-labelledby="key-points-title">
+          <p class="key-points-title" id="key-points-title">Inti berita</p>
+          <ul>
+            {keyPoints.map((p) => <li>{p}</li>)}
+          </ul>
+        </aside>
+      )}
+
       <div class="article-content article-body" id="article-content" data-read-time={article.readTime} set:html={contentHtml}></div>
 
       {wideAds.length > 0 && (
@@ -201,6 +219,25 @@ const shortDate = (d: string) =>
         <a id="share-tw" class="share-btn share-twitter" data-share="x" href="#" target="_blank" rel="noopener">X (Twitter)</a>
         <button id="copy-link" type="button" class="share-btn share-copy" data-share="copy">Salin Link</button>
       </div>
+
+      {story && (
+        <section class="story-timeline" id="story-timeline" data-reco="story" aria-labelledby="story-heading">
+          <h2 id="story-heading" class="section-heading">Ikuti Perkembangan</h2>
+          <p class="story-label">{story.label}{story.size > story.items.length && <span> · {story.size} berita</span>}</p>
+          <ol class="story-list">
+            {story.items.map((it) => (
+              <li class={it.current ? "is-current" : ""}>
+                <time datetime={it.createdAt}>{storyDate(it.createdAt)}</time>
+                {it.current ? (
+                  <span class="story-title" aria-current="page">{it.title} <em>(sedang dibaca)</em></span>
+                ) : (
+                  <a class="story-title" href={`/berita/${it.slug}`}>{it.title}</a>
+                )}
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
 
       {moreNews.length > 0 && (
         <section class="related-news" data-reco="related" aria-labelledby="related-heading">
@@ -377,6 +414,53 @@ const shortDate = (d: string) =>
     font-size: var(--text-sm);
     line-height: 1.5;
     color: var(--color-text-muted);
+  }
+
+  /* Ikuti perkembangan: linimasa peristiwa */
+  .story-timeline { margin: var(--space-6) 0; }
+  .story-label { margin: calc(-1 * var(--space-2)) 0 var(--space-3); font-size: var(--text-sm); font-weight: 600; color: var(--color-text-secondary); }
+  .story-label span { font-weight: 400; color: var(--color-text-muted); }
+  .story-list { list-style: none; margin: 0; padding: 0 0 0 18px; border-left: 2px solid var(--color-border); display: grid; gap: var(--space-3); }
+  .story-list li { position: relative; display: grid; gap: 2px; }
+  .story-list li::before {
+    content: "";
+    position: absolute;
+    left: -24px;
+    top: 4px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--color-bg-primary, #fff);
+    border: 2px solid var(--color-text-muted);
+  }
+  .story-list li.is-current::before { background: var(--color-accent); border-color: var(--color-accent); }
+  .story-list time { font-size: var(--text-xs); color: var(--color-text-muted); }
+  .story-title { font-size: var(--text-sm); line-height: 1.5; color: var(--color-text-primary); text-decoration: none; font-weight: 600; }
+  a.story-title:hover { color: var(--color-accent); text-decoration: underline; }
+  .is-current .story-title em { font-style: normal; font-weight: 400; color: var(--color-text-muted); }
+
+  /* Inti berita */
+  .key-points {
+    margin: 0 0 var(--space-6);
+    padding: var(--space-4) var(--space-5);
+    border-left: 4px solid var(--color-accent);
+    border-radius: var(--radius-md);
+    background: var(--color-bg-secondary);
+  }
+  .key-points-title {
+    margin: 0 0 var(--space-2);
+    font-size: var(--text-xs);
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-accent);
+  }
+  .key-points ul { margin: 0; padding-left: 1.1em; display: grid; gap: var(--space-2); }
+  .key-points li { font-size: var(--text-base, 1rem); line-height: 1.6; color: var(--color-text-primary); }
+  .key-points li::marker { color: var(--color-accent); }
+  @media (max-width: 640px) {
+    .key-points { padding: var(--space-3) var(--space-4); }
+    .key-points li { font-size: var(--text-sm); }
   }
 
   /* Topik */

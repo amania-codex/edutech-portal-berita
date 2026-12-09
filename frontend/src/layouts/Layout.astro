@@ -99,6 +99,8 @@ const absImage = /^https?:///.test(image) ? image : origin + image;
       import "../lib/ad-track";
       // Hitung tayang & klik blok rekomendasi (dashboard → Algoritma → CTR)
       import "../lib/reco-track";
+      // Uji A/B judul: pilih varian judul (Thompson Sampling) & hitung tayang/klik
+      import "../lib/headline-ab";
       // Semua pesan galat tampil sebagai modal di tengah layar
       import "../lib/error-modal";
 

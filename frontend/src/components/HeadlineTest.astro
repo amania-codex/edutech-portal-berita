@@ -1,0 +1,140 @@
+---
+// Hasil uji A/B judul di editor (halaman ubah berita). Isian #alt-title ada di halaman editor.
+// Data: GET /api/news/:id/headline (backend handlers/headline_ab.go).
+// Hadiah tiap varian = "baca berkualitas" (klik lalu kualitas baca ≥ 0,5) per tayang.
+---
+
+<p class="hl-flash" id="hl-flash" hidden></p>
+<div class="hl-result" id="hl-result" hidden>
+  <p class="hl-head">Hasil uji judul</p>
+  <table class="hl-table">
+    <thead><tr><th>Judul</th><th>Tayang</th><th>Klik</th><th>Baca baik</th></tr></thead>
+    <tbody id="hl-rows"></tbody>
+  </table>
+  <p class="hl-chance" id="hl-chance"></p>
+  <div class="hl-actions">
+    <button type="button" class="hl-btn hl-btn-main" id="hl-apply" hidden>Pakai judul pemenang</button>
+    <button type="button" class="hl-btn" id="hl-stop">Hentikan uji</button>
+  </div>
+</div>
+
+<script>
+  import { API_BASE } from '../lib/config';
+
+  const alt = document.getElementById('alt-title') as HTMLInputElement | null;
+  // hanya dikirim saat disimpan bila diubah (lihat payload halaman ubah)
+  alt?.addEventListener('input', () => (alt.dataset.dirty = '1'));
+
+  const box = document.getElementById('hl-result') as HTMLElement | null;
+  const rows = document.getElementById('hl-rows') as HTMLElement | null;
+  const chance = document.getElementById('hl-chance') as HTMLElement | null;
+  const applyBtn = document.getElementById('hl-apply') as HTMLButtonElement | null;
+  const stopBtn = document.getElementById('hl-stop') as HTMLButtonElement | null;
+  const id = Number(new URLSearchParams(location.search).get('id'));
+  const num = (x: number) => Number(x || 0).toLocaleString('id-ID');
+  const pct = (a: number, b: number) => (b ? `${((a / b) * 100).toLocaleString('id-ID', { maximumFractionDigits: 0 })}%` : '–');
+
+  const ask = (window as any).askConfirm as undefined | ((o: object) => Promise<boolean>);
+
+  async function save(body: object, okMsg: string, confirm: { title: string; message: string; confirmText: string }) {
+    if (ask && !(await ask({ ...confirm, danger: false }))) return;
+    const res = await fetch(`${API_BASE}/news/${id}`, {
+      method: 'PUT',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }).catch(() => null);
+    if (!res?.ok) {
+      alert('Gagal menyimpan perubahan judul.');
+      return;
+    }
+    sessionStorage.setItem('hl:flash', okMsg);
+    location.reload();
+  }
+
+  async function load() {
+    if (!id || !box || !rows || !chance) return;
+    let d: any;
+    try {
+      const res = await fetch(`${API_BASE}/news/${id}/headline`, { credentials: 'include' });
+      if (!res.ok) return;
+      d = await res.json();
+    } catch {
+      return;
+    }
+    if (!d?.active) return;
+    const e = d.experiment;
+    const label = ['Utama', 'Alternatif'];
+    rows.replaceChildren(
+      ...e.variants.map((v: any, i: number) => {
+        const tr = document.createElement('tr');
+        if (e.winner === i) tr.className = 'win';
+        const name = document.createElement('td');
+        name.textContent = label[i];
+        name.title = i ? e.alt : e.title;
+        tr.append(name);
+        for (const text of [num(v.impressions), num(v.clicks), num(v.goodReads)]) {
+          const td = document.createElement('td');
+          td.textContent = text;
+          tr.append(td);
+        }
+        return tr;
+      }),
+    );
+    const p = Math.round(e.chanceAlt * 100);
+    const rates = `Baca baik per tayang: utama ${pct(e.variants[0].goodReads, e.variants[0].impressions)}, alternatif ${pct(e.variants[1].goodReads, e.variants[1].impressions)}. `;
+    const minImp = d.minImpressions;
+    if (e.winner >= 0) {
+      chance.textContent = rates + `Judul ${label[e.winner].toLowerCase()} unggul (peluang ${e.winner === 1 ? p : 100 - p}%).`;
+      if (applyBtn) applyBtn.hidden = false;
+    } else if (e.variants.some((v: any) => v.impressions < minImp)) {
+      chance.textContent = rates + `Peluang judul alternatif lebih baik: ${p}%. Pemenang diumumkan setelah tiap varian tayang minimal ${minImp} kali.`;
+    } else {
+      chance.textContent = rates + `Peluang judul alternatif lebih baik: ${p}%. Belum ada yang unggul meyakinkan (perlu ≥ ${Math.round(d.winChance * 100)}%).`;
+    }
+    applyBtn?.addEventListener('click', () =>
+      save(e.winner === 1 ? { title: e.alt, altTitle: '' } : { altTitle: '' }, 'Judul pemenang dipakai, uji judul selesai.', {
+        title: 'Pakai judul pemenang?',
+        message: e.winner === 1 ? `Judul berita diganti menjadi: "${e.alt}". Uji judul selesai.` : 'Judul utama dipertahankan dan judul alternatif dihapus. Uji judul selesai.',
+        confirmText: 'Ya, Pakai',
+      }),
+    );
+    stopBtn?.addEventListener('click', () =>
+      save({ altTitle: '' }, 'Uji judul dihentikan.', {
+        title: 'Hentikan uji judul?',
+        message: 'Judul alternatif dihapus dan hasil uji direset. Judul utama tetap dipakai.',
+        confirmText: 'Ya, Hentikan',
+      }),
+    );
+    box.hidden = false;
+  }
+
+  const flash = sessionStorage.getItem('hl:flash');
+  if (flash) {
+    sessionStorage.removeItem('hl:flash');
+    const el = document.getElementById('hl-flash');
+    if (el) {
+      el.textContent = flash;
+      el.hidden = false;
+    }
+  }
+  load();
+</script>
+
+<style is:global>
+  /* global: sebagian elemen dibuat lewat skrip (tanpa atribut scope Astro); semua selektor berawalan kelas unik */
+  .hl-flash { margin: 6px 0 0; font-size: 11.5px; color: var(--d-success, #16a34a); }
+  .hl-result { margin-top: 10px; padding: 10px 12px; border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-bg-secondary, transparent); }
+  .hl-head { margin: 0 0 6px; font-size: 12px; font-weight: 700; color: var(--color-text-primary); }
+  .hl-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+  .hl-table th { text-align: left; font-weight: 600; color: var(--color-text-muted); padding: 3px 4px; border-bottom: 1px solid var(--color-border); }
+  .hl-table td { padding: 4px; color: var(--color-text-primary); border-bottom: 1px solid var(--color-border-light, var(--color-border)); overflow-wrap: anywhere; }
+  .hl-table th:first-child, .hl-table td:first-child { width: 31%; }
+  .hl-table tr.win td { font-weight: 700; color: var(--color-accent); }
+  .hl-chance { margin: 8px 0 0; font-size: 11px; line-height: 1.45; color: var(--color-text-secondary); }
+  .hl-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .hl-btn { padding: 5px 10px; border-radius: 8px; border: 1px solid var(--color-border); background: var(--color-bg-card, #fff); color: var(--color-text-primary); font: inherit; font-size: 12px; cursor: pointer; }
+  .hl-btn:hover { border-color: var(--color-accent); }
+  .hl-btn-main { background: var(--color-accent); border-color: var(--color-accent); color: #fff; }
+  .hl-btn-main:hover { background: var(--color-accent-hover, var(--color-accent)); }
+</style>

@@ -45,8 +45,9 @@ func TrackEngagement(c *fiber.Ctx) error {
 		return c.Status(404).JSON(fiber.Map{"success": false})
 	}
 	var in struct {
-		S float64 `json:"s"`
-		D float64 `json:"d"`
+		S  float64 `json:"s"`
+		D  float64 `json:"d"`
+		HV *int    `json:"hv"` // varian judul yang diklik pembaca (uji A/B judul), bila ada
 	}
 	if err := json.Unmarshal(c.Body(), &in); err != nil || math.IsNaN(in.S) || math.IsNaN(in.D) {
 		return c.Status(400).JSON(fiber.Map{"success": false})
@@ -69,6 +70,9 @@ func TrackEngagement(c *fiber.Ctx) error {
 		ON DUPLICATE KEY UPDATE engaged = engaged + 1, quality_sum = quality_sum + VALUES(quality_sum),
 			full_reads = full_reads + VALUES(full_reads), read_seconds = read_seconds + VALUES(read_seconds), depth_sum = depth_sum + VALUES(depth_sum)`,
 		a.ID, todayWIB(), q, full, sec, depth)
+	if in.HV != nil {
+		recordHeadlineRead(a.ID, *in.HV, q)
+	}
 	if claims := optionalClaims(c); claims != nil {
 		database.DB.Model(&models.ReadingHistory{}).Where("user_id = ? AND news_id = ? AND engagement < ?", claims.UserID, a.ID, q).
 			UpdateColumn("engagement", q)
@@ -301,7 +305,7 @@ func readerSignalsStatus() fiber.Map {
 		trend = append(trend, fiber.Map{"id": t.ID, "title": titles[t.ID], "recent": t.Recent, "expected": t.Expected, "z": t.Z, "boost": t.Boost})
 	}
 	eng["top"] = tops
-	return fiber.Map{"engagement": eng, "trending": fiber.Map{"siteRate": site, "windowHours": trendWindow, "items": trend}, "reco": recoStatus()}
+	return fiber.Map{"engagement": eng, "trending": fiber.Map{"siteRate": site, "windowHours": trendWindow, "items": trend}, "reco": recoStatus(), "bestTime": bestTimeFor(""), "stories": storiesStatus(), "headlines": headlinesStatus()}
 }
 
 // ---------- efektivitas blok rekomendasi (CTR) ----------
@@ -311,6 +315,7 @@ var recoBlocks = []struct{ Key, Label string }{
 	{"related", "Berita Terkait"},
 	{"foryou", "Pilihan untuk Anda"},
 	{"trending", "Trending"},
+	{"story", "Ikuti Perkembangan"},
 }
 
 func isRecoBlock(b string) bool {

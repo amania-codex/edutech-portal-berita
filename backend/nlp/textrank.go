@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // ---------- Ringkasan otomatis: TextRank (Mihalcea & Tarau, 2004) ----------
@@ -17,12 +19,43 @@ import (
 
 var sentenceEnd = regexp.MustCompile(`([.!?])\s+`)
 
+// Singkatan bertitik yang bukan akhir kalimat ("Plt. Rektor", "Dr. Budi", "Jl. Sudirman").
+var abbreviations = map[string]bool{
+	"plt": true, "plh": true, "pj": true, "pjs": true, "dr": true, "drs": true, "dra": true, "ir": true, "prof": true,
+	"h": true, "hj": true, "kh": true, "no": true, "jl": true, "kab": true, "kec": true, "ds": true, "rp": true,
+	"bpk": true, "sdr": true, "sdri": true, "yth": true, "ny": true, "tn": true, "mr": true, "mrs": true, "st": true,
+	"kol": true, "letkol": true, "kapt": true, "brigjen": true, "mayjen": true, "letjen": true, "jend": true,
+	"pol": true, "purn": true, "inf": true, "pnb": true, "kav": true, "mar": true, "kompol": true, "akbp": true, "kombes": true, "ipda": true, "iptu": true, "aiptu": true, "bripka": true,
+}
+
+// splitSentences memecah satu paragraf di titik/tanda seru/tanda tanya yang diikuti spasi, kecuali
+// sesudah singkatan, inisial satu huruf ("H. Ahmad"), atau bila kata berikutnya huruf kecil.
+func splitSentences(para string) []string {
+	var out []string
+	start := 0
+	for _, m := range sentenceEnd.FindAllStringIndex(para, -1) {
+		if para[m[0]] == '.' {
+			word := para[start:m[0]]
+			if i := strings.LastIndexAny(word, " (\"“"); i >= 0 {
+				word = word[i+len(string([]rune(word[i:])[0])):]
+			}
+			r := []rune(word)
+			next, _ := utf8.DecodeRuneInString(para[m[1]:])
+			if abbreviations[strings.ToLower(word)] || (len(r) == 1 && unicode.IsUpper(r[0])) || unicode.IsLower(next) {
+				continue
+			}
+		}
+		out = append(out, para[start:m[0]+1])
+		start = m[1]
+	}
+	return append(out, para[start:])
+}
+
 // Sentences memecah teks menjadi kalimat (titik/tanda seru/tanda tanya diikuti spasi, atau baris baru).
 func Sentences(text string) []string {
 	var out []string
 	for _, para := range strings.Split(text, "\n") {
-		marked := sentenceEnd.ReplaceAllString(para, "$1\x00")
-		for _, s := range strings.Split(marked, "\x00") {
+		for _, s := range splitSentences(para) {
 			if s = strings.TrimSpace(s); len([]rune(s)) >= 20 {
 				out = append(out, s)
 			}

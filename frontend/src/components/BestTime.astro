@@ -1,0 +1,120 @@
+---
+// Saran jam terbit di editor berita (tulis baru & ubah), di bawah isian "Jadwal terbit".
+// Dihitung di backend (GET /api/news/best-time, lihat nlp/besttime.go): pola jam baca pembaca
+// kategori ini selama 28 hari + banyaknya berita lain yang terbit di jam yang sama.
+// Klik salah satu jam → isian jadwal terisi jam tersebut (kesempatan berikutnya).
+---
+
+<div class="best-time" id="best-time" hidden>
+  <p class="bt-head">Saran jam terbit <span class="bt-cat" id="bt-cat"></span></p>
+  <div class="bt-chips" id="bt-chips"></div>
+  <p class="bt-note" id="bt-note"></p>
+</div>
+
+<script>
+  import { API_BASE } from '../lib/config';
+
+  const box = document.getElementById('best-time') as HTMLElement | null;
+  const chips = document.getElementById('bt-chips') as HTMLElement | null;
+  const note = document.getElementById('bt-note') as HTMLElement | null;
+  const catLabel = document.getElementById('bt-cat') as HTMLElement | null;
+  const catEl = document.getElementById('category') as HTMLSelectElement | null;
+  const publishAt = document.getElementById('publish-at') as HTMLInputElement | null;
+
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const todayWib = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+  const dayWord = (nextAt: string) => {
+    const d = nextAt.slice(0, 10);
+    if (d === todayWib()) return 'hari ini';
+    const tomorrow = new Date(Date.now() + 31 * 3600e3).toISOString().slice(0, 10);
+    return d === tomorrow ? 'besok' : d.split('-').reverse().join('/');
+  };
+
+  let last: string | null = null;
+  let seq = 0;
+
+  async function load() {
+    if (!box || !chips || !note || !publishAt) return;
+    const cat = catEl?.value || '';
+    if (cat === last) return;
+    last = cat;
+    const my = ++seq;
+    let d: any;
+    try {
+      const res = await fetch(`${API_BASE}/news/best-time?category=${encodeURIComponent(cat)}`, { credentials: 'include' });
+      if (!res.ok) return;
+      d = await res.json();
+    } catch {
+      return;
+    }
+    if (my !== seq || !Array.isArray(d?.best) || !d.best.length) return;
+    if (catLabel) catLabel.textContent = cat ? `· ${cat}` : '· semua kategori';
+    chips.replaceChildren(
+      ...d.best.map((b: any, i: number) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'bt-chip' + (i === 0 ? ' best' : '');
+        btn.dataset.nextAt = b.nextAt;
+        btn.title = `Jangkauan ${Math.round(b.score)}/100 · ${b.lift.toFixed(1)}× rata-rata jam lain`;
+        const time = document.createElement('b');
+        time.textContent = `${pad(b.hour)}:00`;
+        const when = document.createElement('span');
+        when.textContent = dayWord(b.nextAt);
+        btn.append(time, when);
+        btn.addEventListener('click', () => {
+          publishAt.value = b.nextAt;
+          publishAt.dispatchEvent(new Event('input', { bubbles: true }));
+          chips.querySelectorAll('.bt-chip').forEach((c) => c.classList.toggle('picked', c === btn));
+        });
+        return btn;
+      }),
+    );
+    const views = cat ? d.categoryViews : d.totalViews;
+    note.textContent = d.enough
+      ? `Dari ${Number(views).toLocaleString('id-ID')} tayangan${cat ? ' kategori ini' : ''} ${d.days} hari terakhir dan jumlah berita lain per jam (WIB). Klik untuk mengisi jadwal.`
+      : 'Data pembaca masih sedikit, saran masih kasar. Klik untuk mengisi jadwal.';
+    box.hidden = false;
+  }
+
+  load();
+  catEl?.addEventListener('change', load);
+  // halaman ubah mengisi kategori lewat skrip (tanpa event change) → periksa berkala, ambil hanya bila berubah
+  setInterval(load, 2000);
+</script>
+
+<style is:global>
+  /* global: sebagian elemen dibuat lewat skrip (tanpa atribut scope Astro); semua selektor berawalan kelas unik */
+  .best-time {
+    margin-top: 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--color-border);
+    border-radius: 10px;
+    background: var(--color-bg-secondary, transparent);
+  }
+  .bt-head { margin: 0 0 8px; font-size: 12px; font-weight: 700; color: var(--color-text-primary); }
+  .bt-cat { font-weight: 500; color: var(--color-text-muted); }
+  .bt-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .bt-chip {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 5px 10px;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    background: var(--color-bg-card, #fff);
+    color: var(--color-text-primary);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .bt-chip b { font-variant-numeric: tabular-nums; }
+  .bt-chip span { color: var(--color-text-muted); font-size: 11px; }
+  .bt-chip.best { border-color: var(--color-accent); }
+  .bt-chip.best b { color: var(--color-accent); }
+  .bt-chip:hover { background: var(--color-accent-light, rgba(234, 88, 12, 0.08)); }
+  .bt-chip.picked { background: var(--color-accent); border-color: var(--color-accent); }
+  .bt-chip.picked b,
+  .bt-chip.picked span { color: #fff; }
+  .bt-note { margin: 8px 0 0; font-size: 11px; line-height: 1.45; color: var(--color-text-muted); }
+</style>

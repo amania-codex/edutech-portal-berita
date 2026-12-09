@@ -38,6 +38,7 @@ func RunScheduler() {
 			log.Println("Penjadwal berita berhenti:", r)
 		}
 	}()
+	BackfillReaderHours()
 	var purged time.Time
 	for {
 		if n := PublishScheduled(); n > 0 {
@@ -46,6 +47,7 @@ func RunScheduler() {
 		// tayangan per jam (Trending naik daun) cukup 8 hari terakhir
 		if time.Since(purged) > time.Hour {
 			PurgeOldHourlyViews()
+			PurgeOldReaderHours()
 			purged = time.Now()
 		}
 		time.Sleep(30 * time.Second)

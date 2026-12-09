@@ -73,6 +73,9 @@ type recIndex struct {
 	commonLimit float64
 	// pengali kualitas baca 30 hari terakhir (0,6..1,4; tidak ada = 1), lihat reader_signals.go
 	quality map[uint]float64
+	// peristiwa (kelompok berita satu kejadian), lihat stories.go
+	stories  []storyInfo
+	storyIdx map[uint]int
 }
 
 // qualityOf — pengali kualitas baca satu berita (1 bila belum ada data).
@@ -268,6 +271,7 @@ func rebuildRecommender() {
 	}
 	idx := buildIndex(raw)
 	idx.quality = qualityBoosts(30)
+	idx.stories, idx.storyIdx = buildStories(idx)
 	recMu.Lock()
 	recIdx = idx
 	recMu.Unlock()

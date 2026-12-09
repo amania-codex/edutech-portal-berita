@@ -10,6 +10,8 @@ import (
 type Article struct {
 	gorm.Model
 	Title string `json:"title" gorm:"type:varchar(255);not null"`
+	// Judul alternatif untuk uji A/B judul (kosong = tidak sedang diuji), lihat handlers/headline_ab.go
+	AltTitle string `json:"altTitle" gorm:"type:varchar(255);not null;default:''"`
 	Slug  string `json:"slug" gorm:"type:varchar(255);unique;not null"`
 
 	Excerpt      string `json:"excerpt" gorm:"type:text"`

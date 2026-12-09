@@ -162,12 +162,18 @@ try {
   check('berita: tombol bagikan berisi alamat halaman', (await ev(`(() => { const wa = document.querySelector('a[data-share="wa"]'); return !!wa && wa.href.startsWith('https://wa.me/') && wa.href.includes(encodeURIComponent(location.pathname)); })()`)) === true);
   check('berita: Berita Terkait tampil', (await ev(`document.querySelectorAll('.related-card').length`)) > 0);
 
+  // --- Ikuti perkembangan: linimasa peristiwa (kasus Bank Mantap diberitakan berhari-hari)
+  await go('/berita/polisi-blokir-aset-eks-pegawai-bank-mantap-purwokerto');
+  check('berita: linimasa "Ikuti Perkembangan" tampil, berita ini ditandai', (await ev(`(() => { const s = document.getElementById('story-timeline'); if (!s) return false; const li = s.querySelectorAll('.story-list li'); const cur = s.querySelectorAll('.story-list li.is-current'); return li.length >= 3 && cur.length === 1 && !cur[0].querySelector('a') && s.querySelectorAll('.story-list a').length === li.length - 1; })()`)) === true);
+  check('berita: linimasa urut tanggal', (await ev(`(() => { const t = [...document.querySelectorAll('#story-timeline time')].map((x) => Date.parse(x.getAttribute('datetime'))); return t.length >= 3 && t.every((v, i) => i === 0 || v >= t[i - 1]); })()`)) === true);
+
   // --- Pilihan untuk Anda dari riwayat baca di perangkat ini + laporan kualitas baca
   {
     const visits = () => ev(`fetch('/api/admin/ai', { credentials: 'include' }).then((r) => r.json()).then((d) => d.engagement?.visits || 0).catch(() => -1)`);
     const before = await visits();
     await ev(`localStorage.removeItem('readHistory')`);
     await go('/berita/unsoed-perkuat-sinergi-dengan-alumni-untuk-pengembangan-berkelanjutan');
+    check('berita: Inti berita (2–3 poin) tampil di atas isi', (await ev(`(() => { const box = document.getElementById('key-points'); const n = box?.querySelectorAll('li').length || 0; return n >= 2 && n <= 3 && box.nextElementSibling?.id === 'article-content'; })()`)) === true);
     await ev(`scrollTo(0, document.body.scrollHeight)`);
     const next = await ev(`document.querySelector('.related-card')?.getAttribute('href') || ''`);
     await go(next || `/berita/${slug}`); // pindah halaman → laporan kualitas baca halaman sebelumnya terkirim
@@ -180,6 +186,31 @@ try {
       if (after <= before) await new Promise((r) => setTimeout(r, 1000));
     }
     check('kualitas baca: terkirim saat meninggalkan halaman', after > before, { before, after });
+  }
+
+  // --- Uji A/B judul: varian judul tampil di kartu beranda, klik tercatat, hasil terlihat di editor
+  {
+    const alt = `Judul Alternatif Uji ${run}`;
+    const put = (body) => ev(`fetch('/api/news/${created.ID}', { method: 'PUT', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: ${js(JSON.stringify(body))} }).then((r) => r.status)`);
+    check('uji judul: judul alternatif disimpan', (await put({ altTitle: alt })) === 200);
+    await go('/');
+    // paksa varian 1 (judul alternatif) untuk sesi ini; daftar uji diambil ulang
+    await ev(`(() => { sessionStorage.setItem('hv:${created.ID}', '1'); sessionStorage.removeItem('hl:active'); return true; })()`);
+    await go('/');
+    check('uji judul: kartu beranda menampilkan judul alternatif', await until(`[...document.querySelectorAll('a[data-hid="${created.ID}"]')].some((a) => a.dataset.hv === '1' && a.textContent.includes(${js(alt)}))`, 8000));
+    check('uji judul: judul utama tidak tampil lagi di kartu yang diuji', (await ev(`[...document.querySelectorAll('a[data-hid="${created.ID}"]')].every((a) => !a.textContent.includes(${js(title)}))`)) === true);
+    await ev(`document.querySelector('a[data-hid="${created.ID}"]').click()`);
+    await until(`location.pathname === '/berita/${slug}'`, 8000);
+    check('uji judul: halaman berita tetap memakai judul utama', (await text('.article-title')) === title);
+    let clicks = 0;
+    for (let t = 0; t < 10 && clicks < 1; t++) {
+      clicks = await ev(`fetch('/api/news/${created.ID}/headline', { credentials: 'include' }).then((r) => r.json()).then((d) => d.experiment?.variants?.[1]?.clicks || 0)`);
+      if (clicks < 1) await sleep(500);
+    }
+    check('uji judul: klik varian tercatat', clicks >= 1, clicks);
+    await go(`/dashboard/news/edit?id=${created.ID}`);
+    check('uji judul: editor menampilkan judul alternatif & hasil uji', await until(`document.getElementById('alt-title')?.value === ${js(alt)} && !document.getElementById('hl-result').hidden && document.querySelectorAll('#hl-rows tr').length === 2`, 10000));
+    check('uji judul: dihentikan', (await put({ altTitle: '' })) === 200);
   }
 
   // --- sunting berita
@@ -386,6 +417,8 @@ try {
   await fill('#u-role', 'penulis');
   await fill('#u-password', writer.password);
   await submit('#user-form');
+  // daftar staf urut nama, 50 per halaman: cari akunnya agar tetap terlihat meski akun sudah banyak
+  await fill('#user-search', writer.email);
   const writerRow = `[...document.querySelectorAll('#user-rows tr')].find((r) => r.dataset.email === ${js(writer.email)})`;
   check('akun redaksi: tambah penulis', await until(`!!${writerRow} && ${writerRow}.textContent.includes('Penulis')`));
 
@@ -566,6 +599,7 @@ try {
   check('riwayat: aktivitas penulis tercatat', await until(`[...document.querySelectorAll('#activity-rows tr')].some((r) => r.textContent.includes(${js(writer.name)}) && r.textContent.includes('Membuat') && r.textContent.includes(${js(`Tulisan Penulis Uji ${run}`)}))`));
   check('hapus berita penulis', (await ev(`fetch('/api/news/' + ${js(String((await (await api(`/news?q=${encodeURIComponent(`Tulisan Penulis Uji ${run}`)}`)).json())[0]?.ID))}, { method: 'DELETE', credentials: 'include' }).then((r) => r.ok)`)) === true);
   await go('/dashboard/users/');
+  await fill('#user-search', `penulis-${run}@contoh.id`);
   const writerRow2 = `[...document.querySelectorAll('#user-rows tr')].find((r) => r.dataset.email === ${js(`penulis-${run}@contoh.id`)})`;
   await until(`!!${writerRow2}`);
   await ev(`${writerRow2}.querySelector('.u-edit').click()`);

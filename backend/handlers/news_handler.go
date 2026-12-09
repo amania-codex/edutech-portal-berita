@@ -333,7 +333,7 @@ func GetNewsBySlug(c *fiber.Ctx) error {
 		database.DB.Model(&article).UpdateColumn("view_count", gorm.Expr("view_count + ?", 1))
 		article.ViewCount++
 	}
-	return c.JSON(article)
+	return c.JSON(articleWithKeyPoints{article, articleKeyPoints(&article)})
 }
 
 // GetNewsById — GET /api/news/:id
@@ -443,12 +443,23 @@ var newsFieldLabels = map[string]string{
 	"title": "judul", "slug": "alamat (slug)", "excerpt": "ringkasan", "content": "isi", "image_url": "foto utama",
 	"category": "kategori", "tags": "tag", "author": "nama penulis", "status": "status",
 	"is_featured": "berita unggulan", "is_trending": "trending", "publish_at": "jadwal terbit",
+	"alt_title": "judul alternatif (uji A/B)",
+}
+
+// cleanAltTitle — judul alternatif yang sama dengan judul utama tidak ada gunanya diuji.
+func cleanAltTitle(alt, main string) string {
+	alt = strings.TrimSpace(alt)
+	if strings.EqualFold(alt, strings.TrimSpace(main)) {
+		return ""
+	}
+	return truncate(alt, 255)
 }
 
 // CreateNews — POST /api/news (staf redaksi)
 func CreateNews(c *fiber.Ctx) error {
 	type Input struct {
 		Title       string `json:"title"`
+		AltTitle    string `json:"altTitle"`
 		Slug        string `json:"slug"`
 		Excerpt     string `json:"excerpt"`
 		Content     string `json:"content"`
@@ -511,6 +522,7 @@ func CreateNews(c *fiber.Ctx) error {
 	article := models.Article{
 		PublishAt:     publishAt,
 		Title:         input.Title,
+		AltTitle:      cleanAltTitle(input.AltTitle, input.Title),
 		Slug:          slug,
 		Excerpt:       generateExcerpt(input.Content, input.Excerpt),
 		Content:       input.Content,
@@ -561,8 +573,9 @@ func UpdateNews(c *fiber.Ctx) error {
 	}
 
 	type Input struct {
-		Title      string `json:"title"`
-		Slug       string `json:"slug"`
+		Title      string  `json:"title"`
+		AltTitle   *string `json:"altTitle"` // nil = tidak diubah, "" = hentikan uji judul
+		Slug       string  `json:"slug"`
 		Excerpt    string `json:"excerpt"`
 		Content    string `json:"content"`
 		ImageURL   string `json:"imageUrl"`
@@ -588,6 +601,13 @@ func UpdateNews(c *fiber.Ctx) error {
 	updates := make(map[string]interface{})
 	if strings.TrimSpace(input.Title) != "" {
 		updates["title"] = input.Title
+	}
+	if input.AltTitle != nil {
+		main := article.Title
+		if t, ok := updates["title"].(string); ok {
+			main = t
+		}
+		updates["alt_title"] = cleanAltTitle(*input.AltTitle, main)
 	}
 	if strings.TrimSpace(input.Content) != "" {
 		updates["content"] = input.Content
@@ -652,7 +672,7 @@ func UpdateNews(c *fiber.Ctx) error {
 		"read_time": article.ReadTime, "image_url": article.ImageURL, "category": article.Category,
 		"category_slug": article.CategorySlug, "tags": article.Tags, "author": article.Author, "status": article.Status,
 		"is_published": article.IsPublished, "is_featured": article.IsFeatured, "is_trending": article.IsTrending,
-		"review_note": article.ReviewNote,
+		"review_note": article.ReviewNote, "alt_title": article.AltTitle,
 	}
 	var changed []string
 	for key, value := range updates {
@@ -683,6 +703,14 @@ func UpdateNews(c *fiber.Ctx) error {
 	}
 	if newSlug, ok := updates["category_slug"].(string); ok {
 		syncArticleCategory(article.ID, oldCategorySlug, newSlug)
+	}
+	// uji judul: hasil lama tidak berlaku begitu salah satu judul diganti
+	_, titleChanged := updates["title"]
+	_, altChanged := updates["alt_title"]
+	if titleChanged || altChanged {
+		resetHeadline(database.DB, article.ID)
+	} else if _, ok := updates["is_published"]; ok {
+		invalidateHeadlines()
 	}
 	// Link lama tetap hidup bila slug diganti
 	if newSlug, ok := updates["slug"].(string); ok {

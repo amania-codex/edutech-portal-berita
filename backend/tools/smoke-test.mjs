@@ -243,6 +243,25 @@ check('hitung tayangan', (await call('POST', `/api/news/${art.ID}/view`)).status
 check('tayangan draft ditolak', (await call('POST', `/api/news/${draftArt.ID}/view`)).status === 404);
 check('tayangan id ngawur ditolak', (await call('POST', '/api/news/abc/view')).status === 404);
 
+// ---------- jam terbit terbaik ----------
+{
+  const catSlug = (await call('GET', `/api/news/${art.ID}`)).data.categorySlug;
+  check('jam terbit: perlu login staf', (await call('GET', `/api/news/best-time?category=${catSlug}`)).status === 401);
+  const bt = await call('GET', `/api/news/best-time?category=${encodeURIComponent(catSlug)}`, { cookie: admin });
+  const best = bt.data?.best || [];
+  check('jam terbit: profil 24 jam & 3 saran', bt.status === 200 && bt.data.hours?.length === 24 && best.length === 3, bt.data);
+  check('jam terbit: tayangan kategori tercatat', bt.data.category === catSlug && bt.data.categoryViews >= 1 && bt.data.totalViews >= bt.data.categoryViews, [bt.data.category, bt.data.categoryViews]);
+  check('jam terbit: saran terbaik skor 100, berjarak ≥ 2 jam', Math.abs(best[0]?.score - 100) < 1e-6 && best.every((b, i) => best.slice(i + 1).every((o) => { const d = Math.abs(b.hour - o.hour); return Math.min(d, 24 - d) >= 2; })), best);
+  const wibNow = Date.now() + 7 * 3600e3;
+  check('jam terbit: waktu saran = kesempatan berikutnya (WIB)', best.every((b) => {
+    const t = Date.parse(b.nextAt + ':00Z');
+    return Number(b.nextAt.slice(11, 13)) === b.hour && t >= wibNow + 14 * 60e3 && t <= wibNow + 24 * 3600e3 + 15 * 60e3;
+  }), best.map((b) => b.nextAt));
+  const curHour = new Date(wibNow).getUTCHours();
+  const h = bt.data.hours;
+  check('jam terbit: jam baca sekarang tercatat sebagai permintaan', h[curHour].demand > Math.min(...h.map((x) => x.demand)), h[curHour]);
+}
+
 // ---------- SQL injection lewat parameter ID ----------
 for (const path of ['/api/news/1=1', '/api/news/id=id', `/api/news/${encodeURIComponent('1=1 OR 1=1')}`, '/api/news/(select(1))', '/api/events/1=1', '/api/comments/news/1=1']) {
   check(`ID bukan angka ditolak: ${path}`, (await call('GET', path)).status === 404);
@@ -258,6 +277,29 @@ check('sunting berita', r.status === 200, r.data);
 r = await call('GET', `/api/news/slug/slug-baru-${run}`);
 check('slug baru aktif', r.status === 200 && r.data.title === `${title} Baru`, r.status);
 check('waktu baca & ringkasan ikut berubah', r.data.readTime === 1 && r.data.excerpt === 'Pendek & padat', [r.data.readTime, r.data.excerpt]);
+check('inti berita: berita pendek tanpa poin', Array.isArray(r.data.keyPoints) && r.data.keyPoints.length === 0, r.data.keyPoints);
+{
+  const longText = [
+    'Kegiatan lomba di lapangan desa, Sabtu (21/11/2026).',
+    'PURBALINGGA, EDUKATOR -- Dinas Pendidikan Kabupaten Purbalingga meluncurkan program literasi digital untuk seluruh sekolah dasar negeri di wilayah kabupaten.',
+    'Program literasi digital ini melibatkan guru, murid, dan orang tua agar kemampuan membaca dan menulis di dunia digital semakin kuat.',
+    'Kepala Dinas Pendidikan mengatakan program literasi digital menjadi prioritas karena murid sekolah dasar sudah akrab dengan gawai sejak kecil.',
+    'Baca juga: Sekolah di Purbalingga Raih Penghargaan Literasi Tingkat Provinsi Tahun Ini.',
+    'Setiap sekolah dasar akan mendapat pendampingan dari fasilitator literasi digital selama satu semester penuh tahun ini.',
+    'Guru juga dilatih membuat bahan ajar digital yang menarik sehingga murid lebih semangat membaca di kelas maupun di rumah.',
+    'Orang tua diharapkan ikut mendampingi anak ketika menggunakan gawai agar literasi digital berjalan seimbang dengan pendidikan karakter.',
+    'Program literasi digital ini ditargetkan menjangkau lebih dari dua ratus sekolah dasar negeri pada akhir tahun depan.',
+    'Dinas juga menyiapkan lomba menulis cerita pendek digital bagi murid sekolah dasar untuk memotivasi semangat berkarya.',
+    'Hasil karya murid terbaik akan diterbitkan dalam bentuk buku elektronik yang dapat dibaca seluruh masyarakat secara gratis.',
+  ].map((p) => `<p>${p}</p>`).join('');
+  await call('PUT', `/api/news/${art.ID}`, { cookie: admin, body: { content: longText } });
+  const kp = (await call('GET', `/api/news/slug/slug-baru-${run}?track=0`)).data.keyPoints || [];
+  check('inti berita: 2–3 poin dari berita panjang', kp.length >= 2 && kp.length <= 3, kp);
+  check('inti berita: tanpa keterangan foto, dateline, "baca juga"', kp.every((p) => !/^baca juga|EDUKATOR --|\(21\/11\/2026\)/i.test(p)), kp);
+  await call('PUT', `/api/news/${art.ID}`, { cookie: admin, body: { content: '<p>Pendek &amp; padat</p>' } });
+  const kp2 = (await call('GET', `/api/news/slug/slug-baru-${run}?track=0`)).data.keyPoints;
+  check('inti berita: ikut diperbarui setelah disunting', Array.isArray(kp2) && kp2.length === 0, kp2);
+}
 r = await call('GET', `/api/news/resolve/${art.slug}`);
 check('slug lama dialihkan', r.status === 200 && r.data.slug === `slug-baru-${run}`, r.data);
 check('slug tak dikenal 404', (await call('GET', '/api/news/resolve/tidak-ada-sama-sekali')).status === 404);
@@ -796,6 +838,17 @@ await call('DELETE', `/api/news/${kj.ID}`, { cookie: edt.cookie });
   }
   check('rekomendasi: berita baru masuk indeks dalam ±10 detik', source === 'isi', source);
   check('rekomendasi: berita baru langsung masuk indeks (mirip → terkait)', rel.slice(0, 3).some((a) => a.ID === D2.ID) && rel.slice(0, 3).some((a) => a.ID === D3.ID), rel.map((a) => a.title));
+  // Pengelompokan peristiwa: tiga berita robotika yang terbit berdekatan = satu peristiwa
+  r = await call('GET', `/api/news/${D2.ID}/story`);
+  const st = r.data?.story;
+  const stIds = (st?.items || []).map((x) => x.id);
+  check('peristiwa: tiga berita sejenis jadi satu linimasa', r.status === 200 && !!st && [D1.ID, D2.ID, D3.ID].every((id) => stIds.includes(id)) && st.size >= 3 && !!st.label, st);
+  check('peristiwa: urut waktu terbit, berita yang dibuka ditandai', !!st && stIds.indexOf(D1.ID) < stIds.indexOf(D2.ID) && stIds.indexOf(D2.ID) < stIds.indexOf(D3.ID) && st.items.filter((x) => x.current).map((x) => x.id).join() === String(D2.ID) && st.items.every((x) => x.slug && x.title && !x.content), st?.items);
+  r = await call('GET', `/api/news/${A.ID}/story`);
+  check('peristiwa: berita yang berdiri sendiri tanpa linimasa', r.status === 200 && r.data.story === null, r.data);
+  check('peristiwa: berita tidak ada → tanpa linimasa', (await call('GET', '/api/news/999999999/story')).data?.story === null);
+  r = await call('GET', '/api/admin/ai', { cookie: admin });
+  check('peristiwa: tercatat di ringkasan Algoritma', r.data?.stories?.count >= 1 && r.data.stories.recent.some((x) => x.latestId === D3.ID || x.size >= 3), r.data?.stories);
   r = await call('GET', `/api/news/${A.ID}/related?limit=8`);
   check('rekomendasi: "pembaca juga membaca" (sering dibaca berurutan → terkait)', r.data.slice(0, 3).some((a) => a.ID === B.ID), r.data.map((a) => a.title));
   check('rekomendasi: prev tidak valid diabaikan', (await call('POST', `/api/news/${B.ID}/view?prev=999999999`)).status === 200);
@@ -843,7 +896,7 @@ await call('DELETE', `/api/news/${kj.ID}`, { cookie: edt.cookie });
   check('ctr: blok tak dikenal ditolak', (await beacon('/api/reco/track', { imp: ['iklan'], click: 'x' })).status === 400);
   r = await call('GET', '/api/admin/ai', { cookie: admin });
   const relBlock = (r.data?.reco || []).find((b) => b.block === 'related');
-  check('ctr: tampil di ringkasan Algoritma', !!relBlock && relBlock.impressions7 >= 1 && relBlock.clicks7 >= 1 && relBlock.ctr7 > 0 && (r.data.reco || []).length === 3, r.data?.reco);
+  check('ctr: tampil di ringkasan Algoritma', !!relBlock && relBlock.impressions7 >= 1 && relBlock.clicks7 >= 1 && relBlock.ctr7 > 0 && (r.data.reco || []).map((b) => b.block).join() === 'related,foryou,trending,story', r.data?.reco);
 
   // Pilihan untuk Anda: dari riwayat baca, tanpa yang sudah dibaca
   for (const d of [D1, D2]) await call('POST', '/api/user/history', { cookie: user, body: { news_id: d.ID } });
@@ -853,6 +906,40 @@ await call('DELETE', `/api/news/${kj.ID}`, { cookie: edt.cookie });
   const fresh = cookieOf(await call('POST', '/api/auth/register', { body: { name: 'Pembaca Baru', email: `baru-${run}@contoh.id`, password: 'rahasia123' } }));
   check('untuk anda: pembaca tanpa riwayat → kosong (bagian disembunyikan)', Array.isArray((await call('GET', '/api/user/recommendations', { cookie: fresh })).data) && (await call('GET', '/api/user/recommendations', { cookie: fresh })).data.length === 0);
   await call('DELETE', '/api/user/history', { cookie: user });
+
+  // Uji A/B judul: hadiah = klik yang diikuti baca berkualitas
+  {
+    const hl = () => call('GET', `/api/news/${D3.ID}/headline`, { cookie: admin });
+    const active = async () => ((await call('GET', '/api/headlines/active')).data || []).find((e) => e.id === D3.ID);
+    check('uji judul: perlu login staf untuk melihat hasil', (await call('GET', `/api/news/${D3.ID}/headline`)).status === 401);
+    check('uji judul: belum diuji', (await hl()).data?.active === false);
+    r = await call('PUT', `/api/news/${D3.ID}`, { cookie: admin, body: { altTitle: `  ${D3.title.toUpperCase()} ` } });
+    check('uji judul: judul alternatif = judul utama diabaikan', r.status === 200 && r.data.data.altTitle === '', r.data?.data?.altTitle);
+    const alt = `Siswa robotika ${tok} tembus final nasional`;
+    r = await call('PUT', `/api/news/${D3.ID}`, { cookie: admin, body: { altTitle: alt } });
+    check('uji judul: judul alternatif disimpan', r.status === 200 && r.data.data.altTitle === alt, r.data?.data?.altTitle);
+    let e = await active();
+    check('uji judul: muncul di daftar uji aktif (publik) tanpa isi berita', !!e && e.alt === alt && e.title === D3.title && e.slug === D3.slug && e.variants.length === 2 && e.variants.every((v) => v.impressions === 0) && !('content' in e), e);
+    for (let i = 0; i < 3; i++) await beacon('/api/headlines/track', { imp: [{ id: D3.ID, v: 1 }] });
+    for (let i = 0; i < 3; i++) await beacon('/api/headlines/track', { imp: [{ id: D3.ID, v: 0 }, { id: D3.ID, v: 0 }] });
+    await beacon('/api/headlines/track', { click: { id: D3.ID, v: 1 } });
+    await beacon('/api/headlines/track', { imp: [{ id: D3.ID, v: 5 }, { id: A.ID, v: 1 }] });
+    check('uji judul: isi rusak ditolak', (await beacon('/api/headlines/track', '{"imp":')).status === 400);
+    r = await beacon(`/api/news/${D3.ID}/engagement`, { s: 240, d: 0.97, hv: 1 });
+    check('uji judul: laporan baca membawa varian', r.status === 200 && r.data.quality >= 0.5, r.data);
+    await beacon(`/api/news/${D3.ID}/engagement`, { s: 2, d: 0.05, hv: 0 }); // langsung ditinggal → bukan baca baik
+    r = await hl();
+    const ex = r.data?.experiment;
+    check('uji judul: tayang, klik & baca baik tercatat per varian', r.data?.active === true && ex.variants[1].impressions === 3 && ex.variants[1].clicks === 1 && ex.variants[1].goodReads === 1 && ex.variants[0].impressions === 3 && ex.variants[0].goodReads === 0, ex?.variants);
+    check('uji judul: varian ngawur & berita yang tidak diuji diabaikan', ex.variants.reduce((s, v) => s + v.impressions, 0) === 6, ex?.variants);
+    check('uji judul: peluang judul alternatif unggul > 50%, pemenang belum diumumkan (data sedikit)', ex.chanceAlt > 0.5 && ex.winner === -1, [ex?.chanceAlt, ex?.winner]);
+    r = await call('GET', '/api/admin/ai', { cookie: admin });
+    check('uji judul: tercatat di ringkasan Algoritma', r.data?.headlines?.items?.some((x) => x.id === D3.ID), r.data?.headlines);
+    await call('PUT', `/api/news/${D3.ID}`, { cookie: admin, body: { title: `${D3.title} (diperbarui)` } });
+    check('uji judul: hasil direset saat judul diganti', (await hl()).data?.experiment?.variants?.every((v) => v.impressions === 0 && v.goodReads === 0));
+    await call('PUT', `/api/news/${D3.ID}`, { cookie: admin, body: { altTitle: '' } });
+    check('uji judul: dihentikan → hilang dari daftar uji aktif', !(await active()) && (await hl()).data?.active === false);
+  }
   for (const d of [A, B, D1, D2, D3]) await call('DELETE', `/api/news/${d.ID}`, { cookie: admin });
 }
 

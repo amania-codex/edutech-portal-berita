@@ -61,6 +61,13 @@ export function readQuality(seconds: number, depth: number, expectedSec: number)
 export function trackReading(newsId: number, content: HTMLElement | null, readTimeMin: number) {
   if (!newsId || !content) return;
   const IDLE = 30_000; // tanpa interaksi > 30 detik dianggap tidak sedang membaca
+  // uji A/B judul: pembaca datang dari kartu dengan varian judul tertentu (lib/headline-ab.ts); dipakai sekali
+  let hv: number | undefined;
+  try {
+    const v = sessionStorage.getItem(`hvc:${newsId}`);
+    sessionStorage.removeItem(`hvc:${newsId}`);
+    if (v === "0" || v === "1") hv = Number(v);
+  } catch {}
   let active = 0;
   let lastInput = Date.now();
   let depth = 0;
@@ -89,7 +96,7 @@ export function trackReading(newsId: number, content: HTMLElement | null, readTi
     measure();
     setQuality(newsId, readQuality(active, depth, readTimeMin * 60));
     // teks biasa (bukan application/json) agar tidak perlu preflight CORS; server mengurai JSON-nya
-    const body = JSON.stringify({ s: active, d: Math.round(depth * 1000) / 1000 });
+    const body = JSON.stringify({ s: active, d: Math.round(depth * 1000) / 1000, ...(hv === undefined ? {} : { hv }) });
     const url = `${API_BASE}/news/${newsId}/engagement`;
     if (!navigator.sendBeacon?.(url, new Blob([body], { type: "text/plain" }))) {
       fetch(url, { method: "POST", body, keepalive: true, credentials: "include" }).catch(() => {});
