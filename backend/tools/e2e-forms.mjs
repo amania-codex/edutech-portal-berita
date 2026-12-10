@@ -485,6 +485,7 @@ try {
   await fill('#v-url', 'https://www.youtube.com/watch?v=aqz-KE-bpKQ');
   check('video: pratinjau gambar dari alamat', await until(`!document.getElementById('v-preview').hidden && document.getElementById('v-preview').src.includes('aqz-KE-bpKQ')`));
   await fill('#v-title', `EnhaPodcast Uji ${run}`);
+  await fill('#v-desc', `Keterangan video ${run}`);
   await submit('#video-form');
   const videoRow = `[...document.querySelectorAll('#video-rows tr')].find((r) => r.dataset.title === ${js(`EnhaPodcast Uji ${run}`)})`;
   check('video: simpan', await until(`!!${videoRow}`));
@@ -493,6 +494,7 @@ try {
   check('video: judul kolom tersimpan', await until(`!document.getElementById('vs-ok').hidden`));
   check('situs: kolom video di beranda', await eventually('/', `data-play="aqz-KE-bpKQ"`) && (await pageHas('/', `EnhaPodcast ${run}`)).has);
   check('situs: menu Video & halaman /video', (await pageHas('/', 'href="/video"')).has && (await pageHas('/video', `EnhaPodcast Uji ${run}`)).has);
+  check('situs: keterangan video hanya di halaman /video, tidak di beranda', (await pageHas('/video', `Keterangan video ${run}`)).has && !(await pageHas('/', `Keterangan video ${run}`)).has);
   await go('/');
   await ev(`document.querySelector('[data-play]').click()`);
   check('situs: klik video memutar YouTube', await until(`!!document.querySelector('.video-player iframe[src*="youtube-nocookie.com/embed/aqz-KE-bpKQ"]')`));
