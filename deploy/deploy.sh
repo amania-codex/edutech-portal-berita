@@ -6,6 +6,9 @@
 #   bash deploy/deploy.sh frontend   hanya tampilan situs (setelah kode frontend berubah)
 #   bash deploy/deploy.sh cek        hanya memeriksa kesiapan, tidak mengubah apa pun
 #
+# Sebelum backend dipasang, skrip bertanya apakah database perlu dicadangkan ke ~/backup-edutech.
+# Tambahkan --backup atau --tanpa-backup untuk menjawab langsung tanpa ditanya.
+#
 # Situs dibuat saat dibuka (dinamis): menambah, mengubah, atau menghapus berita dari dashboard
 # langsung tampil. Skrip ini hanya perlu dijalankan lagi bila KODE berubah (setelah git pull).
 #
@@ -17,7 +20,18 @@ ROOT=$PWD
 APP=edutech-backend
 WEB=edutech-frontend
 ENV_FILE=$ROOT/backend/.env
-MODE=${1:-semua}
+BACKUP_DIR=$HOME/backup-edutech
+MODE=''
+BACKUP=''
+for arg in "$@"; do
+  case $arg in
+    --backup) BACKUP=ya ;;
+    --tanpa-backup) BACKUP=tidak ;;
+    -*) printf 'Pilihan tidak dikenal: %s (--backup | --tanpa-backup)\n' "$arg" >&2; exit 1 ;;
+    *) MODE=$arg ;;
+  esac
+done
+MODE=${MODE:-semua}
 
 say()  { printf '\n\033[1;36m== %s\033[0m\n' "$*"; }
 ok()   { printf '   ✓ %s\n' "$*"; }
@@ -63,9 +77,29 @@ check() {
   ok "backend di 127.0.0.1:$PORT, tampilan di 127.0.0.1:$WEB_PORT, situs $SITE_URL"
 }
 
-backup_db() {
+# Tanya sekali di awal. Tanpa terminal (mis. CI/cron) dan tanpa pilihan: tetap backup, agar aman.
+ask_backup() {
+  [ -z "$BACKUP" ] || return 0
+  [ -t 0 ] || { BACKUP=ya; return 0; }
   say "Backup database"
-  local dir=$HOME/backup-edutech file
+  local n=0 answer
+  if [ -d "$BACKUP_DIR" ]; then n=$(find "$BACKUP_DIR" -maxdepth 1 -name 'db-*.sql.gz' | wc -l); fi
+  if [ "$n" -gt 0 ]; then printf '   Tersimpan %s backup (%s) di %s\n' "$n" "$(du -sh "$BACKUP_DIR" | cut -f1)" "$BACKUP_DIR"
+  else printf '   Belum ada backup di %s\n' "$BACKUP_DIR"; fi
+  while [ -z "$BACKUP" ]; do
+    read -r -p "   Backup database dulu? [y/t] " answer || die "Dibatalkan. Belum ada yang diubah."
+    case $answer in
+      y|Y|ya|Ya|YA) BACKUP=ya ;;
+      t|T|n|N|tidak|Tidak|TIDAK) BACKUP=tidak ;;
+      *) echo "   Jawab y (ya) atau t (tidak)." ;;
+    esac
+  done
+}
+
+backup_db() {
+  if [ "$BACKUP" = tidak ]; then say "Backup database"; ok "dilewati sesuai pilihan"; return 0; fi
+  say "Backup database"
+  local dir=$BACKUP_DIR file
   mkdir -p "$dir"; chmod 700 "$dir"
   file=$dir/db-$(date +%Y%m%d-%H%M%S).sql.gz
   ( umask 077; MYSQL_PWD=$(env_get DB_PASSWORD) mysqldump --single-transaction --no-tablespaces --default-character-set=utf8mb4 \
@@ -152,9 +186,9 @@ deploy_frontend() {
 check
 case $MODE in
   cek) ok "siap" ;;
-  backend) deploy_backend; check_news ;;
+  backend) ask_backup; deploy_backend; check_news ;;
   frontend) deploy_frontend ;;
-  semua) deploy_backend; check_news; deploy_frontend ;;
+  semua) ask_backup; deploy_backend; check_news; deploy_frontend ;;
   *) die "Pilihan tidak dikenal: $MODE (semua | backend | frontend | cek)" ;;
 esac
 say "Selesai"

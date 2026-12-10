@@ -186,7 +186,18 @@ jobs:
       - name: Pasang ulang dan build ulang frontend saja
         run: |
           bash deploy/deploy.sh frontend
-          bash deploy/deploy.sh backend
+          jumlah() { ls ~/backup-edutech/db-*.sql.gz | wc -l; }
+          N=$(jumlah)
+          # di terminal: ditanya; jawaban ngawur ditanya ulang, "t" = tanpa backup
+          { sleep 10; echo x; sleep 1; echo t; sleep 45; } | script -qefc "bash deploy/deploy.sh backend" /tmp/o.txt
+          grep "Backup database dulu" /tmp/o.txt
+          grep "Jawab y (ya) atau t (tidak)" /tmp/o.txt
+          grep "dilewati sesuai pilihan" /tmp/o.txt
+          test "$(jumlah)" = "$N"
+          bash deploy/deploy.sh backend --tanpa-backup
+          test "$(jumlah)" = "$N"
+          bash deploy/deploy.sh backend --backup
+          test "$(jumlah)" = "$((N + 1))"
           test "$(curl -s -D- -o /dev/null 'http://localhost:8099/api/news?limit=1' | tr -d '\r' | awk 'tolower($1)=="x-total-count:"{print $2}')" = 2817
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8099/kategori/semua)" = 200
 

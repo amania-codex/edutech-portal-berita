@@ -494,7 +494,7 @@ try {
   check('video: judul kolom tersimpan', await until(`!document.getElementById('vs-ok').hidden`));
   check('situs: kolom video di beranda', await eventually('/', `data-play="aqz-KE-bpKQ"`) && (await pageHas('/', `EnhaPodcast ${run}`)).has);
   check('situs: menu Video & halaman /video', (await pageHas('/', 'href="/video"')).has && (await pageHas('/video', `EnhaPodcast Uji ${run}`)).has);
-  check('situs: keterangan video hanya di halaman /video, tidak di beranda', (await pageHas('/video', `Keterangan video ${run}`)).has && !(await pageHas('/', `Keterangan video ${run}`)).has);
+  check('situs: keterangan video tidak tampil di beranda maupun /video', !(await pageHas('/video', `Keterangan video ${run}`)).has && !(await pageHas('/', `Keterangan video ${run}`)).has);
   await go('/');
   await ev(`document.querySelector('[data-play]').click()`);
   check('situs: klik video memutar YouTube', await until(`!!document.querySelector('.video-player iframe[src*="youtube-nocookie.com/embed/aqz-KE-bpKQ"]')`));

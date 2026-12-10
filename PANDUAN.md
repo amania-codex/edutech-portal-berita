@@ -40,10 +40,10 @@ Windows dengan Smart App Control aktif memblokir program Go buatan sendiri. Jala
 
    ```bash
    bash deploy/deploy.sh cek      # hanya memeriksa, tidak mengubah apa pun
-   bash deploy/deploy.sh          # backup database, backend dan tampilan (pm2), periksa berita
+   bash deploy/deploy.sh          # backup database (ditanya dulu), backend dan tampilan (pm2), periksa berita
    ```
 
-   Database dicadangkan ke `~/backup-edutech/` sebelum apa pun diubah. Bila versi baru gagal menyala, versi sebelumnya dinyalakan lagi.
+   Skrip bertanya dulu apakah database perlu dicadangkan ke `~/backup-edutech/` (jawab `y` atau `t`). Agar tidak ditanya, tambahkan `--backup` atau `--tanpa-backup`. Bila versi baru gagal menyala, versi sebelumnya dinyalakan lagi.
 3. nginx: arahkan root situs ke `frontend/dist/client`, lalu tempel isi `deploy/nginx-lokasi.conf` (sesuaikan port).
 4. Agar backend dan tampilan hidup lagi setelah server restart, tambahkan ke `crontab -e`:
    `@reboot PATH=<isi dari: echo $PATH> pm2 resurrect`

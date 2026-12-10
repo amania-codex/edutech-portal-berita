@@ -12,8 +12,7 @@ export interface Props {
 }
 const { videos, title = 'Video & Podcast', channelUrl = '', variant = 'beranda' } = Astro.props;
 const [main, ...rest] = videos;
-// Deskripsi (sering panjang, disalin dari YouTube) hanya tampil di halaman /video, tidak di beranda
-const showDesc = variant === 'halaman';
+// Deskripsi video (sering panjang, disalin dari YouTube) sengaja tidak ditampilkan di situs
 const list = variant === 'beranda' ? rest.slice(0, 4) : rest;
 ---
 
@@ -39,14 +38,13 @@ const list = variant === 'beranda' ? rest.slice(0, 4) : rest;
           </button>
         </div>
         <h3 class="video-title" data-title>{main.title}</h3>
-        {showDesc && <p class="video-desc" data-desc hidden={!main.description}>{main.description}</p>}
       </div>
 
       {list.length > 0 && (
         <ol class="video-list">
           {list.map((v) => (
             <li>
-              <button type="button" class="video-item" data-pick={v.youtubeId} data-title={v.title} data-desc={showDesc ? v.description : undefined}>
+              <button type="button" class="video-item" data-pick={v.youtubeId} data-title={v.title}>
                 <span class="video-thumb">
                   <img src={videoThumb(v.youtubeId, 'mq')} alt="" loading="lazy" />
                   <span class="video-play small" aria-hidden="true"></span>
@@ -83,12 +81,7 @@ const list = variant === 'beranda' ? rest.slice(0, 4) : rest;
       const pick = target.closest<HTMLElement>('[data-pick]');
       if (!pick) return;
       const titleEl = section.querySelector<HTMLElement>('[data-title]')!;
-      const descEl = section.querySelector<HTMLElement>('p[data-desc]');
       titleEl.textContent = pick.dataset.title || '';
-      if (descEl) {
-        descEl.textContent = pick.dataset.desc || '';
-        descEl.hidden = !pick.dataset.desc;
-      }
       section.querySelectorAll('.video-item.active').forEach((x) => x.classList.remove('active'));
       pick.classList.add('active');
       player.replaceChildren(embed(pick.dataset.pick!));
@@ -151,8 +144,6 @@ const list = variant === 'beranda' ? rest.slice(0, 4) : rest;
   .video-play.small { width: 40px; height: 28px; border-radius: 8px; }
   .video-play.small::after { border-width: 6px 0 6px 10px; }
   .video-title { margin: 12px 0 4px; font: 800 19px/1.3 var(--font-heading); color: #fff; }
-  .video-desc { margin: 0; font-size: 13.5px; line-height: 1.6; color: rgba(255, 255, 255, 0.75); white-space: pre-line; }
-  .video-desc[hidden] { display: none; }
 
   .video-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
   .video-item {
