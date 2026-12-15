@@ -2,6 +2,7 @@
 // Navbar.astro — Edutech-portal-ramai editorial style (SSG-compatible)
 
 import { API_BASE } from '../lib/config';
+import Logo from './Logo.astro';
 import Poster from './Poster.astro';
 import { SOCIAL_LINKS, bannersAt, getMenuCategories, getPages, getSettings, getVideos } from "../lib/site";
 
@@ -38,9 +39,8 @@ const isCategory = (slug: string) =>
 <header class="site-header">
   <div class:list={["container brand-row", { "has-header-ad": headerBanners.length > 0 }]}>
     <button class="mobile-menu" id="mobileMenu" aria-label="Buka menu">☰</button>
-    <a class="brand" href="/" aria-label="EduTech.id Beranda">
-      <span class="brand-mark"><span></span><span></span><span></span></span>
-      <span class="brand-name">Edu<span>Tech</span><small>.id</small></span>
+    <a class="brand" href="/" aria-label="EduTechID.com Beranda">
+      <Logo tema="gelap" />
     </a>
     
     {headerBanners.length > 0 ? <Poster banners={headerBanners} variant="header" /> : <div class="header-spacer"></div>}
@@ -105,6 +105,10 @@ const isCategory = (slug: string) =>
       grid-row: 1;
       margin-left: 0;
     }
+  }
+  /* Tablet: tombol menu tersembunyi, jadi logo mulai dari tepi kiri */
+  @media (min-width: 701px) and (max-width: 980px) {
+    .brand-row.has-header-ad .brand { grid-column: 1 / 3; }
   }
 </style>
 

@@ -1,4 +1,5 @@
 ---
+import Logo from '../components/Logo.astro';
 
 import Layout from '../layouts/Layout.astro';
 import Navbar from '../components/Navbar.astro';
@@ -21,15 +22,8 @@ const waNumber = contactPhone.replace(/\D/g, '').replace(/^0/, '62');
       <div class="auth-card">
         <!-- Logo -->
         <div class="auth-logo">
-          <div class="logo-icon">
-            <svg width="32" height="32" viewBox="0 0 24 24" fill="none">
-              <path d="M12 3L1 9L5 11.18V17.18L12 21L19 17.18V11.18L21 10.09V17H23V9L12 3ZM18.82 9L12 12.72L5.18 9L12 5.28L18.82 9ZM17 15.99L12 18.72L7 15.99V12.27L12 15L17 12.27V15.99Z" fill="currentColor"/>
-            </svg>
-          </div>
-          <div>
-            <h1 class="auth-brand">Edu<span class="brand-accent">Tech</span></h1>
-            <p class="auth-tagline">Portal Berita Pendidikan & Teknologi</p>
-          </div>
+          <h1 class="auth-brand"><Logo /></h1>
+          <p class="auth-tagline">Media Berita Pendidikan &amp; Teknologi Nasional</p>
         </div>
 
         <h2 class="auth-title">Selamat Datang Kembali</h2>
@@ -127,39 +121,14 @@ const waNumber = contactPhone.replace(/\D/g, '').replace(/^0/, '62');
     box-shadow: 0 20px 60px rgba(0,0,0,0.2);
   }
 
-  .auth-logo {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    margin-bottom: var(--space-6);
-  }
+  .auth-logo { margin-bottom: var(--space-6); }
 
-  .logo-icon {
-    width: 52px;
-    height: 52px;
-    background: var(--color-accent);
-    border-radius: var(--radius-lg);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: white;
-    flex-shrink: 0;
-  }
-
-  .auth-brand {
-    font-size: var(--text-2xl);
-    font-weight: 800;
-    color: var(--color-text-primary);
-    line-height: 1;
-    margin: 0;
-  }
-
-  .brand-accent { color: var(--color-accent); }
+  .auth-brand { margin: 0; line-height: 1; --logo-h: 56px; }
 
   .auth-tagline {
     font-size: var(--text-xs);
-    color: var(--color-text-muted);
-    margin: 2px 0 0;
+    color: var(--color-text-secondary);
+    margin: 10px 0 0;
   }
 
   .auth-title {

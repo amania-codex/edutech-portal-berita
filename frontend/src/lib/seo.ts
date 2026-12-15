@@ -22,7 +22,7 @@ export function xmlResponse(body: string, maxAge = 600): Response {
 }
 
 /** JSON-LD aman disisipkan ke <script>: "<" di-escape agar tidak bisa menutup tag. */
-export const jsonLd = (data: unknown) => JSON.stringify(data).replace(/</g, '\u003c');
+export const jsonLd = (data: unknown) => JSON.stringify(data).replace(/</g, '\\u003c');
 
 /** Jumlah berita per berkas sitemap (batas Google 50.000; dibuat kecil agar cepat). */
 export const PER_FILE = 5000;

@@ -1,4 +1,5 @@
 ---
+import Logo from "./Logo.astro";
 // Footer.astro — isi diatur dari Dashboard (Pengaturan, Halaman, Kelola Kategori)
 import { DEFAULT_DESCRIPTION, SOCIAL_LINKS, getMenuCategories, getPages, getSettings } from '../lib/site';
 
@@ -15,9 +16,8 @@ const year = new Date().getFullYear();
 <footer class="site-footer" id="kontak">
   <div class="container footer-main">
     <div class="footer-brand">
-      <a class="brand brand-footer" href="/">
-        <span class="brand-mark"><span></span><span></span><span></span></span>
-        <span class="brand-name">Edu<span>Tech</span><small>.id</small></span>
+      <a class="brand brand-footer" href="/" aria-label="EduTechID.com Beranda">
+        <Logo tema="gelap" />
       </a>
       <p>{settings.site_description || DEFAULT_DESCRIPTION}</p>
       {socials.length > 0 && (
@@ -50,7 +50,7 @@ const year = new Date().getFullYear();
   </div>
 
 <div class="container footer-bottom">
-    <span>© {year} EduTech.id. Semua hak dilindungi.</span>
+    <span>© {year} EduTechID.com. Semua hak dilindungi.</span>
     <span>Dibuat untuk komunitas pendidikan, teknologi, dan riset Indonesia.</span>
   </div>
 </footer>

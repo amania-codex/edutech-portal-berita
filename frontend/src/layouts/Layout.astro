@@ -16,13 +16,13 @@ const settings = await getSettings();
 const {
   title = "EduTech News Portal",
   description = settings.site_description || DEFAULT_DESCRIPTION,
-  image = "/favicon.svg",
+  image = "/logo/bagikan.png",
   type = "website",
   noindex = false,
 } = Astro.props;
 const origin = siteOrigin(Astro.url);
 const canonical = origin + Astro.url.pathname;
-const absImage = /^https?:///.test(image) ? image : origin + image;
+const absImage = /^https?:\/\//.test(image) ? image : origin + image;
 ---
 
 <!doctype html>
@@ -30,7 +30,8 @@ const absImage = /^https?:///.test(image) ? image : origin + image;
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" href="/logo/ikon-96.png" />
+    <link rel="apple-touch-icon" href="/logo/ikon-180.png" />
     <meta name="generator" content={Astro.generator} />
 
     <!-- SEO -->

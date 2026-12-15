@@ -101,7 +101,7 @@ jobs:
           B=http://localhost:8099; S=$(curl -s "$B/api/news?limit=1&lite=1" | grep -oE '"slug":"[^"]+"' | head -1 | cut -d'"' -f4)
           code() { curl -s -o /dev/null -w '%{http_code}' "$1"; }
           CSS=$(ls frontend/dist/client/_astro/*.css | head -1 | xargs basename)
-          for u in / "/berita/$S" "/berita/$S/" /kategori/pendidikan /kategori/jateng-diy/2 /cari /login /dashboard "/dashboard/news/edit?id=1" /user/password /event /api/categories /styles/global.css /favicon.svg "/_astro/$CSS"; do c=$(code "$B$u"); echo "$c $u"; test "$c" = 200; done
+          for u in / "/berita/$S" "/berita/$S/" /kategori/pendidikan /kategori/jateng-diy/2 /cari /login /dashboard "/dashboard/news/edit?id=1" /user/password /event /api/categories /styles/global.css /favicon.ico /logo/edutechid.webp /logo/edutechid-gelap.webp /logo/ikon-96.png "/_astro/$CSS"; do c=$(code "$B$u"); echo "$c $u"; test "$c" = 200; done
           test "$(code $B/alamat-lama-wordpress/)" = 404
           curl -s $B/alamat-lama-wordpress/ | grep -q "Halaman Tidak Ditemukan"
           test "$(code $B/berita/tidak-ada)" = 404

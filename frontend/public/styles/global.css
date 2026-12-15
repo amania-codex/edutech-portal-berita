@@ -257,63 +257,16 @@ p {
   gap: 28px;
 }
 
+/* Logo: components/Logo.astro; tingginya diatur lewat --logo-h */
 .brand {
   display: flex;
   align-items: center;
-  gap: 8px;
   flex-shrink: 0;
+  --logo-h: 48px;
 }
 
-.brand-mark {
-  width: 33px;
-  height: 33px;
-  display: flex;
-  align-items: flex-end;
-  gap: 3px;
-  padding: 5px;
-  border-radius: 8px;
-  background: #071528;
-  transform: skew(-7deg);
-  border: 1px solid #1f334d;
-}
-
-.brand-mark span {
-  display: block;
-  width: 6px;
-  border-radius: 3px 3px 1px 1px;
-  background: var(--cyan);
-}
-
-.brand-mark span:nth-child(1) {
-  height: 12px;
-}
-
-.brand-mark span:nth-child(2) {
-  height: 20px;
-  background: #ff9d42;
-}
-
-.brand-mark span:nth-child(3) {
-  height: 15px;
-  background: #f6f8fc;
-}
-
-.brand-name {
-  font-family: var(--font-heading);
-  font-weight: 800;
-  font-size: 25px;
-  letter-spacing: -1.2px;
-  color: #ffffff !important;
-}
-
-.brand-name > span {
-  color: #11a8a7 !important;
-}
-
-.brand-name small {
-  font-size: 12px;
-  color: #ff8b3d !important;
-  letter-spacing: 0;
+.brand-footer {
+  --logo-h: 52px;
 }
 
 .header-ad {
@@ -1791,18 +1744,6 @@ p {
   padding-bottom: 34px;
 }
 
-.brand-footer .brand-name {
-  color: #ffffff !important;
-}
-
-.brand-footer .brand-name > span {
-  color: #11a8a7 !important;
-}
-
-.brand-footer .brand-name small {
-  color: #ff8b3d !important;
-}
-
 .footer-brand p {
   max-width: 270px;
   color: #91a2b8 !important;
@@ -2117,6 +2058,12 @@ p {
     gap: 10px;
   }
 
+  .site-header .brand {
+    --logo-h: 38px;
+    flex-shrink: 1;
+    min-width: 0;
+  }
+
   .mobile-menu {
     display: block;
     width: 32px;
@@ -2124,15 +2071,6 @@ p {
     border-radius: 6px;
     font-size: 16px;
     flex-shrink: 0;
-  }
-
-  .brand-mark {
-    width: 29px;
-    height: 29px;
-  }
-
-  .brand-name {
-    font-size: 21px;
   }
 
   .header-ad {
@@ -2618,35 +2556,6 @@ body.dark .site-header {
   box-shadow: 0 4px 18px rgba(0, 0, 0, 0.25) !important;
 }
 
-/* Brand Logo (Header & Footer) */
-.brand-name,
-.site-header .brand-name,
-.brand .brand-name,
-.site-footer .brand-name {
-  color: #ffffff !important;
-}
-
-.brand-name > span,
-.site-header .brand-name > span,
-.brand .brand-name > span,
-.site-footer .brand-name > span {
-  color: #11a8a7 !important;
-}
-
-.brand-name small,
-.site-header .brand-name small,
-.brand .brand-name small,
-.site-footer .brand-name small {
-  color: #ff8b3d !important;
-}
-
-.brand-mark,
-.site-header .brand-mark,
-.site-footer .brand-mark {
-  background: #071528 !important;
-  border: 1px solid #1f334d !important;
-}
-
 /* Header Ad / Info Area */
 .site-header .header-ad {
   border-left: 1px solid #223752 !important;
@@ -2866,7 +2775,8 @@ body.dark .site-footer {
   .site-header .auth-btn-pill .auth-word {
     display: none;
   }
-  .site-header .auth-btn-pill {
+  /* hanya yang sudah masuk (tinggal inisial); "Masuk" tetap selebar tulisannya */
+  .site-header .auth-btn-pill:has(.auth-word) {
     width: 32px;
     padding: 0;
     justify-content: center;

@@ -1,4 +1,5 @@
 ---
+import Logo from '../../components/Logo.astro';
 // src/pages/user/tickets.astro — Dashboard Tiket & Event Saya
 import UserLayout from "../../layouts/UserLayout.astro";
 ---
@@ -129,7 +130,7 @@ import UserLayout from "../../layouts/UserLayout.astro";
   <div id="print-modal" class="modal-backdrop" style="display: none;">
     <div class="modal-card print-ticket-card">
       <div class="ticket-print-header">
-        <div class="print-brand">Edu<span>Tech</span> ID</div>
+        <div class="print-brand"><Logo /></div>
         <span class="print-tag">E-TICKET RESMI</span>
       </div>
 
@@ -738,12 +739,7 @@ import UserLayout from "../../layouts/UserLayout.astro";
     margin-bottom: 16px;
   }
 
-  .print-brand {
-    font-size: var(--text-xl);
-    font-weight: 800;
-    color: #fff;
-  }
-  .print-brand span { color: var(--color-accent); }
+  .print-brand { --logo-h: 36px; }
 
   .print-tag {
     font-size: 11px;
@@ -758,7 +754,7 @@ import UserLayout from "../../layouts/UserLayout.astro";
   .print-event-title {
     font-size: var(--text-lg);
     font-weight: 800;
-    color: #fff;
+    color: var(--color-text-primary);
     margin: 0 0 16px;
   }
 
@@ -779,7 +775,7 @@ import UserLayout from "../../layouts/UserLayout.astro";
     gap: 2px;
   }
   .p-item span { color: var(--color-text-muted); font-size: 11px; }
-  .p-item strong { color: #fff; }
+  .p-item strong { color: var(--color-text-primary); }
 
   .print-code-box {
     text-align: center;
@@ -913,7 +909,6 @@ import UserLayout from "../../layouts/UserLayout.astro";
       background: #fff !important;
       box-shadow: none !important;
     }
-    .print-brand { color: #000 !important; }
     .print-event-title, .p-item strong { color: #000 !important; }
     .print-grid { background: #f0f0f0 !important; }
   }

@@ -1,0 +1,29 @@
+---
+// Logo situs (berkas di public/logo, latar transparan).
+//  - tema="gelap": selalu versi untuk latar gelap (header & footer situs selalu gelap)
+//  - tema="auto":  mengikuti tema halaman (terang: tulisan biru tua, gelap: tulisan putih)
+// Tinggi logo diatur pemakainya lewat CSS --logo-h.
+export interface Props { tema?: 'gelap' | 'auto'; class?: string }
+const { tema = 'auto', class: cls = '' } = Astro.props;
+const size = { width: 700, height: 153 };
+---
+
+<span class:list={['site-logo', `site-logo-${tema}`, cls]}>
+  {tema === 'auto' && <img class="logo-terang" src="/logo/edutechid.webp" alt="EduTechID.com" {...size} />}
+  <img class="logo-gelap" src="/logo/edutechid-gelap.webp" alt="EduTechID.com" {...size} />
+</span>
+
+<style is:global>
+  .site-logo { display: inline-flex; align-items: center; min-width: 0; max-width: 100%; }
+  .site-logo img { display: block; width: auto; height: var(--logo-h, 40px); max-width: 100%; object-fit: contain; object-position: left center; }
+  .site-logo-auto .logo-gelap,
+  html.dark .site-logo-auto .logo-terang,
+  body.dark .site-logo-auto .logo-terang { display: none; }
+  html.dark .site-logo-auto .logo-gelap,
+  body.dark .site-logo-auto .logo-gelap { display: block; }
+  /* kertas cetak selalu putih */
+  @media print {
+    .site-logo-auto .logo-terang { display: block !important; }
+    .site-logo-auto .logo-gelap { display: none !important; }
+  }
+</style>

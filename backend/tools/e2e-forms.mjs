@@ -154,6 +154,15 @@ try {
   check('tulis: tersimpan dengan data yang diisi', created.title === title && created.category === 'Pendidikan' && created.author === 'Redaksi Uji' && /^\/uploads\//.test(created.imageUrl) && created.tags.includes(`uji${run}`), created);
   let p = await pageHas(`/berita/${slug}`, 'Paragraf pertama berita uji.');
   check('situs: berita baru langsung tampil', p.status === 200 && p.has, p);
+  {
+    const html = await (await fetch(BASE + `/berita/${slug}`)).text();
+    const og = (html.match(/<meta property="og:image" content="([^"]*)"/) || [])[1] || '';
+    check('situs: gambar pratinjau saat dibagikan (og:image) berupa alamat lengkap', og.startsWith('http') && og.includes('/uploads/'), og);
+    const home = await (await fetch(BASE + '/')).text();
+    const logo = [...home.matchAll(/(?:src|href)="(\/logo\/[^"]+)"/g)].map((m) => m[1]);
+    const bad = (await Promise.all([...new Set(logo)].map(async (u) => [u, (await fetch(BASE + u)).status]))).filter(([, s]) => s !== 200);
+    check('situs: berkas logo & ikon tersedia', logo.length >= 3 && bad.length === 0, bad);
+  }
   check('situs: muncul di beranda', (await pageHas('/', title)).has);
   check('situs: muncul di kategori Pendidikan', (await pageHas('/kategori/pendidikan', title)).has);
   await go(`/berita/${slug}`);

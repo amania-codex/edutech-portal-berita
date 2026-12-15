@@ -1,4 +1,5 @@
 ---
+import Logo from '../components/Logo.astro';
 export type StaffRole = 'admin' | 'editor' | 'penulis' | 'kontributor';
 export interface Props {
   title?: string;
@@ -23,7 +24,8 @@ import '../styles/dashboard.css';
     <meta charset="utf-8" />
     <meta name="robots" content="noindex, nofollow" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" href="/logo/ikon-96.png" />
+    <link rel="apple-touch-icon" href="/logo/ikon-180.png" />
     <title>{title} — EduTech Dashboard</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -34,13 +36,8 @@ import '../styles/dashboard.css';
     <!-- Sidebar -->
     <aside class="sidebar" id="sidebar">
       <div class="sidebar-header">
-        <a href="/" class="sidebar-logo">
-          <div class="sidebar-logo-icon">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-              <path d="M12 3L1 9L5 11.18V17.18L12 21L19 17.18V11.18L21 10.09V17H23V9L12 3ZM18.82 9L12 12.72L5.18 9L12 5.28L18.82 9ZM17 15.99L12 18.72L7 15.99V12.27L12 15L17 12.27V15.99Z" fill="white"/>
-            </svg>
-          </div>
-          <span class="sidebar-brand">Edu<span class="sidebar-accent">Tech</span></span>
+        <a href="/" class="sidebar-logo" aria-label="EduTechID.com Beranda">
+          <Logo />
         </a>
         <button class="sidebar-close" id="sidebar-close" aria-label="Close sidebar">✕</button>
       </div>
