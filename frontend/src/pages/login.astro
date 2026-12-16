@@ -23,7 +23,6 @@ const waNumber = contactPhone.replace(/\D/g, '').replace(/^0/, '62');
         <!-- Logo -->
         <div class="auth-logo">
           <h1 class="auth-brand"><Logo /></h1>
-          <p class="auth-tagline">Media Berita Pendidikan &amp; Teknologi Nasional</p>
         </div>
 
         <h2 class="auth-title">Selamat Datang Kembali</h2>
@@ -123,13 +122,7 @@ const waNumber = contactPhone.replace(/\D/g, '').replace(/^0/, '62');
 
   .auth-logo { margin-bottom: var(--space-6); }
 
-  .auth-brand { margin: 0; line-height: 1; --logo-h: 56px; }
-
-  .auth-tagline {
-    font-size: var(--text-xs);
-    color: var(--color-text-secondary);
-    margin: 10px 0 0;
-  }
+  .auth-brand { margin: 0; line-height: 1; --logo-h: 64px; }
 
   .auth-title {
     font-size: var(--text-xl);
@@ -213,6 +206,8 @@ const waNumber = contactPhone.replace(/\D/g, '').replace(/^0/, '62');
   .form-input::placeholder { color: var(--color-text-muted); }
 
   .toggle-password {
+    border: 0;
+    background: none;
     position: absolute;
     right: 12px;
     display: flex;

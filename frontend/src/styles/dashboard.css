@@ -135,7 +135,7 @@ body:not([data-role="admin"]):not([data-role="editor"]) .editor-only {
   padding: 0 18px;
   flex-shrink: 0;
 }
-.sidebar-logo { display: flex; align-items: center; min-width: 0; text-decoration: none; --logo-h: 38px; }
+.sidebar-logo { display: flex; align-items: center; min-width: 0; text-decoration: none; --logo-h: 42px; }
 .sidebar-close {
   display: none;
   width: 30px; height: 30px;

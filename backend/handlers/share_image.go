@@ -31,7 +31,7 @@ const (
 	shareMaxBytes = 290 * 1024
 	shareKeep     = 500 // salinan terbaru yang disimpan; sisanya dibuat ulang bila diminta
 	uploadsRoot   = "./public/uploads"
-	shareFallback = "/logo/bagikan.png"
+	shareFallback = "/logo/bagikan.png?v=2"
 )
 
 var shareMu sync.Mutex // satu gambar diolah pada satu waktu agar CPU server tidak habis

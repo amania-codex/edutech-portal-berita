@@ -81,7 +81,7 @@ main:focus { outline: none; }
 /* ---------- bilah atas ---------- */
 .top { position: sticky; top: 0; z-index: 20; background: #0e1e33; color: #fff; padding-top: env(safe-area-inset-top); }
 .top-inner { display: flex; align-items: center; gap: 4px; height: 60px; }
-.top-logo { display: flex; min-width: 0; margin-right: auto; --logo-h: 36px; border-radius: 6px; }
+.top-logo { display: flex; min-width: 0; margin-right: auto; --logo-h: 42px; border-radius: 6px; }
 .top-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex: none; min-width: 44px; height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: none; color: #dbe6f3; font-weight: 600; font-size: 0.9375rem; text-decoration: none; }
 .top-btn:hover { background: #1d3350; color: #fff; }
 .top :focus-visible { outline-color: #8fd9d4; }
@@ -214,7 +214,7 @@ html.dark .notify { background: #eef3f9; color: #10233c; }
 @media (min-width: 900px) {
   body { padding-bottom: 0; --tabs: 12px; }
   .tabs, .only-phone { display: none !important; }
-  .top-logo { --logo-h: 42px; }
+  .top-logo { --logo-h: 50px; }
   .top-inner { height: 68px; }
   h1 { font-size: 1.75rem; }
   .shell { display: grid; grid-template-columns: 248px minmax(0, 1fr); gap: 40px; padding-block: 32px 56px; }

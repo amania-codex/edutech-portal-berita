@@ -10,7 +10,7 @@ import Icon from "../../components/Icon.astro";
 import { FALLBACK_IMAGE, apiFind, getNews, getTrending, normalizeNews, renderContent, type News } from "../../lib/news";
 import { insertContentAds, insertReadAlso, prepareArticle } from "../../lib/article";
 import { bannersAt, contentAdHtml } from "../../lib/site";
-import { SITE_NAME, jsonLd, siteOrigin } from "../../lib/seo";
+import { SITE_NAME, jsonLd, logoUrl, siteOrigin } from "../../lib/seo";
 
 const slug = Astro.params.slug as string;
 // track=0: tayangan dihitung dari browser, bukan saat halaman dibuat
@@ -96,7 +96,7 @@ const structured = [
     datePublished: article.createdAt || undefined,
     dateModified: modified || undefined,
     author: [{ "@type": "Person", name: article.author || "Redaksi" }],
-    publisher: { "@type": "Organization", name: SITE_NAME, logo: { "@type": "ImageObject", url: `${origin}/logo/ikon-512.png` } },
+    publisher: { "@type": "Organization", name: SITE_NAME, logo: { "@type": "ImageObject", url: origin + logoUrl("ikon-512.png") } },
     articleSection: article.category || undefined,
     keywords: article.tags.length ? article.tags.join(", ") : undefined,
     inLanguage: "id-ID",

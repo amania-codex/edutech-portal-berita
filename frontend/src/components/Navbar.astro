@@ -98,7 +98,7 @@ const isCategory = (slug: string) =>
 
   .site-header { --btn: 42px; position: relative; z-index: 20; background: #0e1e33; color: #e6edf7; box-shadow: 0 4px 18px rgb(0 0 0 / 0.25); }
   .brand-row { display: grid; grid-template: "merek iklan aksi" minmax(92px, auto) / auto minmax(0, 1fr) auto; align-items: center; column-gap: 28px; }
-  .brand { grid-area: merek; min-width: 0; overflow: visible; }
+  .brand { --logo-h: 56px; grid-area: merek; min-width: 0; overflow: visible; }
   .brand-row > :global(.poster-header) { grid-area: iklan; width: 100%; }
   .header-actions { grid-area: aksi; display: flex; align-items: center; gap: 10px; }
 
@@ -160,7 +160,7 @@ const isCategory = (slug: string) =>
   @media (max-width: 980px) {
     .brand-row { grid-template: "menu merek aksi" 72px "iklan iklan iklan" auto / auto minmax(0, 1fr) auto; column-gap: 14px; }
     .brand-row > :global(.poster-header) { margin: 14px 0 12px; }
-    .brand { --logo-h: 42px; }
+    .brand { --logo-h: 50px; }
     .mobile-menu { display: grid; grid-area: menu; }
     .main-nav { display: none; }
     .main-nav.mobile-open { display: block; }
@@ -174,7 +174,7 @@ const isCategory = (slug: string) =>
   @media (max-width: 700px) {
     .site-header { --btn: 38px; }
     .brand-row { grid-template-rows: 66px auto; column-gap: 10px; }
-    .brand { --logo-h: 36px; }
+    .brand { --logo-h: 46px; }
     .header-actions { gap: 8px; }
     .login { padding: 0 14px; font-size: 13px; }
     .nav-inner { grid-template-columns: repeat(2, 1fr); }

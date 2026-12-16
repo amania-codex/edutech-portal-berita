@@ -119,7 +119,7 @@ var mailTemplate = template.Must(template.New("email").Parse(`<!doctype html>
 <body style="margin:0;padding:0;background:#eef2f6;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#eef2f6"><tr><td align="center" style="padding:24px 12px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#ffffff" style="max-width:600px;font-family:Arial,Helvetica,sans-serif;color:#1e293b;">
-<tr><td bgcolor="#0e1e33" style="padding:18px 28px;"><a href="{{.Site}}"><img src="{{.Site}}/logo/email.png" width="200" height="44" alt="EduTechID.com" style="display:block;border:0;color:#ffffff;font-size:20px;font-weight:bold;"></a></td></tr>
+<tr><td bgcolor="#0e1e33" style="padding:18px 28px;"><a href="{{.Site}}"><img src="{{.Site}}/logo/email.png?v=2" width="220" height="51" alt="EduTechID.com" style="display:block;border:0;color:#ffffff;font-size:20px;font-weight:bold;"></a></td></tr>
 <tr><td style="padding:28px 28px 8px;">
 <h1 style="margin:0 0 10px;font-size:22px;line-height:1.3;color:#0e1e33;">{{.Title}}</h1>
 <p style="margin:0;font-size:15px;line-height:1.6;color:#475569;">{{.Intro}}</p></td></tr>

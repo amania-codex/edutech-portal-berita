@@ -1,16 +1,17 @@
 ---
-// Logo situs (berkas di public/logo, latar transparan).
+import { logoUrl } from "../lib/seo";
+// Logo situs + tagline (berkas di public/logo, latar transparan).
 //  - tema="gelap": selalu versi untuk latar gelap (header & footer situs selalu gelap)
 //  - tema="auto":  mengikuti tema halaman (terang: tulisan biru tua, gelap: tulisan putih)
 // Tinggi logo diatur pemakainya lewat CSS --logo-h.
 export interface Props { tema?: 'gelap' | 'auto'; class?: string }
 const { tema = 'auto', class: cls = '' } = Astro.props;
-const size = { width: 700, height: 153 };
+const size = { width: 800, height: 185 };
 ---
 
 <span class:list={['site-logo', `site-logo-${tema}`, cls]}>
-  {tema === 'auto' && <img class="logo-terang" src="/logo/edutechid.webp" alt="EduTechID.com" {...size} />}
-  <img class="logo-gelap" src="/logo/edutechid-gelap.webp" alt="EduTechID.com" {...size} />
+  {tema === 'auto' && <img class="logo-terang" src={logoUrl("edutechid.webp")} alt="EduTechID.com, Literasi untuk Negeri" {...size} />}
+  <img class="logo-gelap" src={logoUrl("edutechid-gelap.webp")} alt="EduTechID.com, Literasi untuk Negeri" {...size} />
 </span>
 
 <style is:global>

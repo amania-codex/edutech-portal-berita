@@ -4,6 +4,9 @@
  */
 export const SITE_NAME = 'EduTech.id';
 
+/** Alamat berkas logo. Naikkan angkanya setiap logo diganti: browser, WhatsApp, dan Gmail menyimpan berkas lama. */
+export const logoUrl = (file: string) => `/logo/${file}?v=2`;
+
 export function siteOrigin(url: URL): string {
   const fromEnv = import.meta.env.PUBLIC_API_URL as string | undefined;
   return (fromEnv || url.origin).replace(/\/$/, '');

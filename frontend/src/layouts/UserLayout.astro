@@ -2,6 +2,7 @@
 import '../styles/akun.css';
 import Icon from '../components/Icon.astro';
 import Logo from '../components/Logo.astro';
+import { logoUrl } from '../lib/seo';
 
 export interface Props {
   title: string;
@@ -32,8 +33,8 @@ const current = (id: string) => (id === menu ? 'page' : undefined);
     <meta name="robots" content="noindex, nofollow" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#0e1e33" />
-    <link rel="icon" type="image/png" href="/logo/ikon-96.png" />
-    <link rel="apple-touch-icon" href="/logo/ikon-180.png" />
+    <link rel="icon" type="image/png" href={logoUrl("ikon-96.png")} />
+    <link rel="apple-touch-icon" href={logoUrl("ikon-180.png")} />
     <title>{title} — EduTechID.com</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />

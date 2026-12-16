@@ -1,5 +1,6 @@
 ---
 import Logo from '../components/Logo.astro';
+import { logoUrl } from '../lib/seo';
 export type StaffRole = 'admin' | 'editor' | 'penulis' | 'kontributor';
 export interface Props {
   title?: string;
@@ -24,8 +25,8 @@ import '../styles/dashboard.css';
     <meta charset="utf-8" />
     <meta name="robots" content="noindex, nofollow" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="icon" type="image/png" href="/logo/ikon-96.png" />
-    <link rel="apple-touch-icon" href="/logo/ikon-180.png" />
+    <link rel="icon" type="image/png" href={logoUrl("ikon-96.png")} />
+    <link rel="apple-touch-icon" href={logoUrl("ikon-180.png")} />
     <title>{title} — EduTech Dashboard</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
