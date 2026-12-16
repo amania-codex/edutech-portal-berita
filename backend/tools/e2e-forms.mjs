@@ -454,6 +454,7 @@ try {
 
   // --- newsletter & pencarian
   await go('/');
+  check('header: sudah masuk → ikon avatar ke dashboard', await until(`(() => { const a = document.getElementById('authBtn'); return a.className === 'auth-avatar' && !!a.querySelector('svg, img') && a.textContent.trim() === '' && a.getAttribute('href') === '/dashboard' && a.getAttribute('aria-label').includes('dashboard'); })()`));
   await fill('#emailInput', 'a@b');
   await submit('#newsletterForm');
   check('newsletter: email tidak valid ditolak (modal)', await until(`document.getElementById('newsletterMessage').textContent.includes('tidak valid')`) && await modalHas('tidak valid'));

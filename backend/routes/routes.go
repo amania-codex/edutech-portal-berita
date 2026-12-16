@@ -174,6 +174,9 @@ func Setup(app *fiber.App) {
 	api.Post("/user/bookmarks", middleware.Protected(), handlers.ToggleBookmark)
 	api.Get("/user/bookmarks/:news_id<int>", middleware.Protected(), handlers.CheckBookmark)
 
+	api.Get("/user/newsletter", middleware.Protected(), handlers.GetMyNewsletter)
+	api.Delete("/user/newsletter", middleware.Protected(), handlers.DeleteMyNewsletter)
+
 	api.Get("/user/notifications", middleware.Protected(), handlers.GetNotifications)
 	api.Post("/user/notifications/read-all", middleware.Protected(), handlers.ReadAllNotifications)
 	api.Post("/user/notifications/:id<int>/read", middleware.Protected(), handlers.ReadNotification)

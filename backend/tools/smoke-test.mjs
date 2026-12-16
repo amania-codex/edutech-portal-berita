@@ -1078,12 +1078,24 @@ await call('DELETE', `/api/news/${kj.ID}`, { cookie: edt.cookie });
     check('newsletter: edisi pertama langsung terkirim berisi berita', !!ed && (ed.html.match(/\/berita\//g) || []).length >= 3 && ed.html.includes('berhenti?token=' + token), ed?.headers);
     check('newsletter: tombol berhenti di aplikasi email', ed?.headers['list-unsubscribe']?.includes('/api/newsletter/berhenti?token=' + token) && ed.headers['list-unsubscribe-post'] === 'List-Unsubscribe=One-Click', ed?.headers);
     check('newsletter: edisi tercatat', !!(await row()).last_edition);
+    // pengelolaan dari akun: hanya langganan dengan email akun itu sendiri
+    const mine = (method) => call(method, '/api/user/newsletter', { cookie: user });
+    r = await mine('GET');
+    check('newsletter akun: belum berlangganan', r.status === 200 && r.data.status === 'tidak' && r.data.email.includes('@'), r.data);
+    const own = r.data.email;
+    await post('/api/newsletter', { email: own });
+    check('newsletter akun: menunggu konfirmasi', (await mine('GET')).data.status === 'menunggu');
+    const ownToken = /konfirmasi\?token=([0-9a-f]{48})/.exec((await inbox(own, 1))[0]?.text || '')?.[1];
+    await post('/api/newsletter/konfirmasi', { token: ownToken });
+    check('newsletter akun: aktif', (await mine('GET')).data.status === 'aktif');
+    check('newsletter akun: berhenti dari akun, pelanggan lain tetap', (await mine('DELETE')).status === 200 && (await mine('GET')).data.status === 'tidak' && !!(await row()));
+    check('newsletter akun: tamu ditolak', (await call('DELETE', '/api/user/newsletter')).status === 401);
     // alamat yang ditolak tidak menahan pelanggan lain
     const bad = `ditolak-${run}@contoh.id`, next = `berikut-${run}@contoh.id`;
     await post('/api/newsletter', { email: bad });
     await post('/api/newsletter', { email: next });
     check('newsletter: alamat ditolak tidak menahan antrean', (await inbox(next, 1)).length === 1);
-    check('newsletter: email uji', (await post('/api/admin/newsletter/uji', { email: `uji-${run}@contoh.id` }, admin)).status === 200 && (await inbox(`uji-${run}@contoh.id`, 1)).length === 1);
+    check('newsletter: email uji', (await post('/api/admin/newsletter/uji', { email: `percobaan-${run}@contoh.id` }, admin)).status === 200 && (await inbox(`percobaan-${run}@contoh.id`, 1)).length === 1);
     r = await post('/api/admin/newsletter/uji', { email: bad }, admin);
     check('newsletter: email uji yang gagal menampilkan alasannya', r.status === 502 && r.data.error.includes('User unknown'), r.data);
     check('newsletter: membuka tautan berhenti (GET) tidak menghapus', (await call('GET', `/api/newsletter/berhenti?token=${token}`, { redirect: 'manual' })).status === 302 && !!(await row()));

@@ -350,16 +350,32 @@ p {
   opacity: 0.9;
 }
 
-.auth-avatar-pill {
+/* Sudah masuk: foto profil atau ikon orang, sebesar tombol bulat di sebelahnya */
+.auth-avatar {
   width: 38px;
   height: 38px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
   border-radius: 50%;
-  background: #11a8a7;
-  color: #ffffff !important;
-  display: grid;
-  place-items: center;
-  font-weight: 700;
-  font-size: 14px;
+  background: #174b89;
+  color: #ffffff;
+  box-shadow: 0 0 0 1px #3d6ea8;
+  transition: box-shadow 0.2s;
+}
+
+.auth-avatar:hover,
+.auth-avatar:focus-visible {
+  color: #ffffff;
+  box-shadow: 0 0 0 2px #19c8c3;
+}
+
+.auth-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .mobile-menu {
@@ -1622,6 +1638,39 @@ p {
   border-color: #0da7a4;
 }
 
+.newsletter [hidden] {
+  display: none;
+}
+
+.newsletter-member strong {
+  display: block;
+  font: 800 17px/1.3 var(--font-heading);
+  color: var(--ink);
+}
+
+.newsletter .newsletter-member p {
+  margin: 4px 0 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.newsletter-member button {
+  padding: 10px 16px;
+  border: 1px solid currentColor;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.newsletter-member button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
 .newsletter form button {
   border: 0;
   background: #08203b;
@@ -2081,7 +2130,8 @@ p {
     margin-left: auto;
   }
 
-  .header-actions button {
+  .header-actions button,
+  .auth-avatar {
     width: 32px;
     height: 32px;
     font-size: 18px;
@@ -2594,16 +2644,6 @@ body.dark .site-header {
   color: #ffffff !important;
 }
 
-.site-header .auth-btn-pill span,
-.site-header .auth-btn-pill #authBtnText {
-  color: #ffffff !important;
-}
-
-.site-header .auth-avatar-pill {
-  background: #11a8a7 !important;
-  color: #ffffff !important;
-}
-
 /* --- MAIN NAV --- */
 .main-nav,
 html .main-nav,
@@ -2769,17 +2809,6 @@ body.dark .site-footer {
   .brand {
     min-width: 0;
     overflow: hidden;
-  }
-}
-@media (max-width: 360px) {
-  .site-header .auth-btn-pill .auth-word {
-    display: none;
-  }
-  /* hanya yang sudah masuk (tinggal inisial); "Masuk" tetap selebar tulisannya */
-  .site-header .auth-btn-pill:has(.auth-word) {
-    width: 32px;
-    padding: 0;
-    justify-content: center;
   }
 }
 

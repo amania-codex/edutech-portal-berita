@@ -108,6 +108,44 @@ func UnsubscribePage(c *fiber.Ctx) error {
 	return c.Redirect(newsletterLink("berhenti", url.QueryEscape(c.Query("token"))))
 }
 
+// accountSubscription — langganan dengan alamat email akun yang sedang masuk.
+func accountSubscription(c *fiber.Ctx) (email string, sub models.NewsletterSubscriber, err error) {
+	var user models.User
+	if err = database.DB.Select("id", "email").First(&user, c.Locals("user").(*Claims).UserID).Error; err != nil {
+		return
+	}
+	email = strings.ToLower(user.Email)
+	err = database.DB.Where("email = ?", email).Limit(1).Find(&sub).Error
+	return
+}
+
+// GetMyNewsletter — GET /api/user/newsletter → {email, status: aktif | menunggu | tidak}
+func GetMyNewsletter(c *fiber.Ctx) error {
+	email, sub, err := accountSubscription(c)
+	if err != nil {
+		return c.Status(500).JSON(fiber.Map{"success": false, "error": "Gagal memuat langganan."})
+	}
+	status := "tidak"
+	if sub.ConfirmedAt != nil {
+		status = "aktif"
+	} else if sub.ID != 0 && mailConfigured() {
+		status = "menunggu"
+	}
+	return c.JSON(fiber.Map{"email": email, "status": status})
+}
+
+// DeleteMyNewsletter — DELETE /api/user/newsletter: berhenti berlangganan dari akun
+func DeleteMyNewsletter(c *fiber.Ctx) error {
+	_, sub, err := accountSubscription(c)
+	if err == nil && sub.ID != 0 {
+		err = database.DB.Delete(&sub).Error
+	}
+	if err != nil {
+		return c.Status(500).JSON(fiber.Map{"success": false, "error": "Gagal memproses. Silakan coba lagi."})
+	}
+	return c.JSON(fiber.Map{"success": true, "message": "Anda sudah berhenti berlangganan."})
+}
+
 // GetSubscribers — GET /api/admin/newsletter (admin)
 func GetSubscribers(c *fiber.Ctx) error {
 	subs := make([]models.NewsletterSubscriber, 0)

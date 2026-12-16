@@ -388,6 +388,12 @@ const displayEvents = eventsList
           <button type="submit">Berlangganan <span>↗</span></button>
           <small id="newsletterMessage">Dengan berlangganan, Anda menyetujui <a href="/halaman/kebijakan-privasi">kebijakan privasi</a> kami.</small>
         </form>
+        <!-- Tampil bila email akun yang sedang masuk sudah berlangganan -->
+        <div class="newsletter-member" id="newsletterMember" hidden>
+          <strong>Anda sudah berlangganan</strong>
+          <p>Ringkasan berita dikirim setiap pagi ke <span id="newsletterMemberEmail"></span>.</p>
+          <button type="button" id="newsletterStop">Berhenti berlangganan</button>
+        </div>
       </section>
 
       <div class="no-results" id="noResults" hidden>
@@ -418,7 +424,7 @@ const displayEvents = eventsList
       <div class="mini-newsletter">
         <span class="eyebrow">UPDATE HARIAN</span>
         <h3>Jangan ketinggalan kabar terbaru.</h3>
-        <a href="#newsletter">Gabung newsletter ↗</a>
+        <a href="#newsletter" id="newsletterLink">Gabung newsletter ↗</a>
       </div>
     </aside>
   </main>
@@ -496,6 +502,38 @@ const displayEvents = eventsList
       }
     });
   }
+
+  // Pembaca yang sudah masuk: tampilkan keadaan langganan email akunnya
+  (async () => {
+    const member = document.getElementById("newsletterMember");
+    const stop = document.getElementById("newsletterStop");
+    const link = document.getElementById("newsletterLink");
+    if (!newsletterForm || !member || !(await window.__session)) return;
+    const mine = await fetch(`${API_BASE}/user/newsletter`, { credentials: "include" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    if (!mine) return;
+    const showMember = (active) => {
+      newsletterForm.hidden = active;
+      member.hidden = !active;
+      link.textContent = active ? "Kelola langganan ↗" : "Gabung newsletter ↗";
+    };
+    if (!emailInput.value) emailInput.value = mine.email;
+    document.getElementById("newsletterMemberEmail").textContent = mine.email;
+    if (mine.status === "menunggu") newsletterMsg.textContent = `Menunggu konfirmasi: buka email yang kami kirim ke ${mine.email} (periksa juga Spam), lalu tekan tombolnya.`;
+    showMember(mine.status === "aktif");
+    stop.addEventListener("click", async () => {
+      if (!(await window.askConfirm({ title: "Berhenti berlangganan?", message: `Newsletter tidak akan dikirim lagi ke ${mine.email}.`, confirmText: "Ya, berhenti" }))) return;
+      stop.disabled = true;
+      try {
+        const res = await fetch(`${API_BASE}/user/newsletter`, { method: "DELETE", credentials: "include" });
+        if (!res.ok) throw new Error();
+        newsletterMsg.textContent = "Anda sudah berhenti berlangganan. Anda bisa mendaftar lagi kapan saja.";
+        showMember(false);
+      } catch {
+        window.showErrorModal("Gagal memproses. Silakan coba lagi.");
+      }
+      stop.disabled = false;
+    });
+  })();
 
   // Back to Top button
   const backTop = document.getElementById("backTop");

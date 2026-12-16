@@ -49,10 +49,11 @@ const isCategory = (slug: string) =>
       <button id="searchToggle" aria-label="Cari berita" title="Cari">⌕</button>
       <button id="themeToggle" aria-label="Ubah tema" title="Ganti Mode Gelap/Terang">☾</button>
       
-      <!-- Auth button: shown/hidden by client-side JS -->
-      <a href="/login" class="auth-btn-pill" id="authBtn" title="Masuk">
-        <span id="authBtnText">Masuk</span>
-      </a>
+      <!-- Tamu: "Masuk". Setelah masuk, diganti foto profil / ikon orang oleh skrip di bawah -->
+      <a href="/login" class="auth-btn-pill" id="authBtn" title="Masuk">Masuk</a>
+      <template id="authIcon">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"></path></svg>
+      </template>
     </div>
   </div>
 
@@ -176,23 +177,25 @@ const isCategory = (slug: string) =>
     try {
       const user = await (window.__session ??= fetch(`${API_BASE}/auth/session`, { credentials: 'include', cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((d) => (d && d.loggedIn && d.user ? d.user : null)).catch(() => null));
       const authBtn = document.getElementById('authBtn');
-      const authBtnText = document.getElementById('authBtnText');
       const ticketLink = document.getElementById('ticketNavLink');
 
       if (user) {
-        const initial = (user.name || 'U').charAt(0).toUpperCase();
-
         if (authBtn) {
-          authBtn.href = ['admin', 'editor', 'penulis', 'kontributor'].includes(user.role) ? '/dashboard' : '/user';
-          authBtn.title = 'Ke Dashboard';
-        }
-        if (authBtnText) {
-          // Di HP sempit hanya inisial yang tampil (kata 'Dashboard' disembunyikan lewat CSS)
-          const word = document.createElement('span');
-          word.className = 'auth-word';
-          word.textContent = ' Dashboard';
-          authBtnText.replaceChildren(initial, word);
-          authBtn.setAttribute('aria-label', 'Ke Dashboard');
+          const staff = ['admin', 'editor', 'penulis', 'kontributor'].includes(user.role);
+          const label = `${staff ? 'Ke dashboard' : 'Akun saya'} (${user.name})`;
+          const icon = () => authBtn.replaceChildren(document.getElementById('authIcon').content.cloneNode(true));
+          authBtn.href = staff ? '/dashboard' : '/user';
+          authBtn.className = 'auth-avatar';
+          authBtn.title = label;
+          authBtn.setAttribute('aria-label', label);
+          icon();
+          if (/^(https?:\/\/|\/(?!\/))/i.test(user.avatar || '')) {
+            const photo = new Image();
+            photo.alt = '';
+            photo.referrerPolicy = 'no-referrer';
+            photo.onload = () => authBtn.replaceChildren(photo); // foto rusak: ikon tetap tampil
+            photo.src = user.avatar;
+          }
         }
         if (ticketLink) {
           ticketLink.style.display = '';
