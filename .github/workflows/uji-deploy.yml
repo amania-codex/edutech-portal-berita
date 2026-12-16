@@ -183,6 +183,19 @@ jobs:
           grep "Password admin salah" /tmp/o.txt
           echo "::notice::Paket iklan Danapathi terpasang lewat skrip: 7 poster, foto tersaji, tampil di beranda & isi berita"
 
+      - name: Paket berita diterbitkan lewat skrip
+        run: |
+          sleep 61
+          F=deploy/berita/prima-dzaky-lulusan-terbaik-ft-unsoed
+          URL=http://localhost:8099/berita/prima-dzaky-lulusan-terbaik-fakultas-teknik-unsoed
+          node backend/tools/pasang-berita.mjs $F | grep "Berita terbit"
+          node backend/tools/pasang-berita.mjs $F | grep "Sudah terbit, dilewati"
+          node backend/tools/pasang-berita.mjs $F --ganti | grep "Berita diperbarui"
+          sleep 6
+          curl -sf "$URL" > /tmp/berita.html
+          grep -q "Selasa (15/12/2026)" /tmp/berita.html
+          if grep -q 'foto:' /tmp/berita.html; then echo "foto belum diganti alamatnya"; exit 1; fi
+
       - name: Pasang ulang dan build ulang frontend saja
         run: |
           bash deploy/deploy.sh frontend

@@ -57,6 +57,8 @@ Jangan jalankan `backend/server_backend`: itu binary lama yang punya celah keama
 |---|---|
 | `import-wp.php` | Impor dari dump WordPress ke MySQL |
 | `export-seed.php` | Membuat ulang `berita.json.gz` (hanya berita terbit) |
+| `pasang-iklan.mjs` | Memasang paket iklan dari `deploy/iklan/<folder>` |
+| `pasang-berita.mjs` | Menerbitkan paket berita dari `deploy/berita/<folder>`; `--ganti` untuk memperbarui |
 | `check-images.mjs` | Memeriksa semua berita dan gambar dari backend yang menyala |
 | `smoke-test.mjs` | Menguji seluruh fitur API; hanya untuk localhost, bukan database produksi |
 | `e2e-forms.mjs` | Mengisi semua form lewat Chrome; hanya untuk server uji |
