@@ -354,7 +354,12 @@ check('tandai semua dibaca', (await call('POST', '/api/user/notifications/read-a
 check('bersihkan notifikasi', (await call('DELETE', '/api/user/notifications', { cookie: user })).status === 200 && (await call('GET', '/api/user/notifications', { cookie: user })).data.length === 0);
 check('ubah profil', (await call('PUT', '/api/auth/profile', { cookie: user, body: { name: 'Nama Baru', bio: 'Bio uji', avatar: '' } })).status === 200);
 r = await call('GET', '/api/auth/profile', { cookie: user });
-check('profil tersimpan', r.data.name === 'Nama Baru' && r.data.bio === 'Bio uji', r.data);
+check('profil tersimpan', r.data.name === 'Nama Baru' && r.data.bio === 'Bio uji' && r.data.hasPassword === true, r.data);
+check('profil: bio terlalu panjang ditolak', (await call('PUT', '/api/auth/profile', { cookie: user, body: { name: 'Nama Baru', bio: 'x'.repeat(301) } })).status === 400);
+{
+  const photo = async (body) => { await call('PUT', '/api/auth/profile', { cookie: user, body: { name: 'Nama Baru', bio: 'Bio uji', ...body } }); return (await call('GET', '/api/auth/profile', { cookie: user })).data.avatar; };
+  check('profil: foto dipasang, dipertahankan, lalu dihapus', (await photo({ avatar: 'https://contoh.id/a.png' })) === 'https://contoh.id/a.png' && (await photo({})) === 'https://contoh.id/a.png' && (await photo({ avatar: '' })) === '');
+}
 check('ganti password', (await call('PUT', '/api/auth/password', { cookie: user, body: { oldPassword: 'rahasia123', newPassword: 'rahasia456' } })).status === 200);
 check('password lama tak berlaku', (await call('POST', '/api/auth/login', { body: { email, password: 'rahasia123' } })).status === 401);
 check('password baru berlaku', (await call('POST', '/api/auth/login', { body: { email, password: 'rahasia456' } })).status === 200);
@@ -1003,6 +1008,21 @@ await call('DELETE', `/api/news/${kj.ID}`, { cookie: edt.cookie });
     }
     f = await flow();
     me = await call('GET', '/api/auth/profile', { cookie: f.session });
+    {
+      // akun Google belum punya password: boleh membuatnya sekali tanpa password lama
+      const gp = `google-baru-${run}@contoh.id`;
+      await setUser({ sub: `google-baru-${run}`, email: gp, email_verified: true, name: 'Pembaca Google' });
+      const s = (await flow()).session;
+      const set = (oldPassword, newPassword) => call('PUT', '/api/auth/password', { cookie: s, body: { oldPassword, newPassword } });
+      check('google: akun baru ditandai belum punya password', (await call('GET', '/api/auth/profile', { cookie: s })).data.hasPassword === false);
+      check('password: lebih dari 72 karakter ditolak dengan jelas', (await set('', 'x'.repeat(73))).status === 400);
+      check('google: membuat password pertama tanpa password lama', (await set('', 'password-pertama')).status === 200 && (await call('GET', '/api/auth/profile', { cookie: s })).data.hasPassword === true);
+      check('google: berikutnya password lama wajib benar', (await set('', 'password-kedua')).status === 401 && (await set('password-pertama', 'password-kedua')).status === 200);
+      check('google: bisa masuk dengan email & password', (await call('POST', '/api/auth/login', { body: { email: gp, password: 'password-kedua' } })).status === 200);
+      await setUser({ sub: 'google-uji-1', email: 'google-uji@contoh.id', email_verified: true, name: 'Pengguna Google Uji' });
+      f = await flow();
+      me = await call('GET', '/api/auth/profile', { cookie: f.session });
+    }
     check('google: masuk lagi → akun yang sama (tidak dobel), ke halaman akun', me.data.id === googleUserId && f.location.endsWith('/user'), [me.data.id, f.location]);
     // akun lama dengan email sama otomatis tersambung
     const existingEmail = `lama-google-${run}@contoh.id`;

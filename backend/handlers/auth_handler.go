@@ -194,8 +194,13 @@ func GetMe(c *fiber.Ctx) error {
 		"avatar":     dbUser.Avatar,
 		"bio":        dbUser.Bio,
 		"created_at": dbUser.CreatedAt,
+		// false: akun Google yang belum membuat password (ganti password tanpa password lama)
+		"hasPassword": !dbUser.PasswordUnset,
 	})
 }
+
+// maxPasswordBytes — batas bcrypt; lebih dari ini gagal diproses.
+const maxPasswordBytes = 72
 
 // ChangePassword - PUT /api/auth/password
 func ChangePassword(c *fiber.Ctx) error {
@@ -213,14 +218,19 @@ func ChangePassword(c *fiber.Ctx) error {
 	if len(input.NewPassword) < 6 {
 		return c.Status(400).JSON(fiber.Map{"success": false, "error": "Password baru minimal 6 karakter."})
 	}
+	if len(input.NewPassword) > maxPasswordBytes {
+		return c.Status(400).JSON(fiber.Map{"success": false, "error": "Password baru terlalu panjang (maksimal 72 karakter)."})
+	}
 
 	var dbUser models.User
 	if err := database.DB.First(&dbUser, userClaims.UserID).Error; err != nil {
 		return c.Status(404).JSON(fiber.Map{"success": false, "error": "User tidak ditemukan."})
 	}
 
-	if err := bcrypt.CompareHashAndPassword([]byte(dbUser.Password), []byte(input.OldPassword)); err != nil {
-		return c.Status(401).JSON(fiber.Map{"success": false, "error": "Password lama salah."})
+	if !dbUser.PasswordUnset {
+		if err := bcrypt.CompareHashAndPassword([]byte(dbUser.Password), []byte(input.OldPassword)); err != nil {
+			return c.Status(401).JSON(fiber.Map{"success": false, "error": "Password saat ini salah."})
+		}
 	}
 
 	hash, err := bcrypt.GenerateFromPassword([]byte(input.NewPassword), 10)
@@ -229,6 +239,7 @@ func ChangePassword(c *fiber.Ctx) error {
 	}
 
 	dbUser.Password = string(hash)
+	dbUser.PasswordUnset = false
 	if err := database.DB.Save(&dbUser).Error; err != nil {
 		return c.Status(500).JSON(fiber.Map{"success": false, "error": "Gagal menyimpan password baru."})
 	}
@@ -244,9 +255,9 @@ func UpdateProfile(c *fiber.Ctx) error {
 	userClaims := c.Locals("user").(*Claims)
 	
 	type Input struct {
-		Name   string `json:"name"`
-		Bio    string `json:"bio"`
-		Avatar string `json:"avatar"`
+		Name   string  `json:"name"`
+		Bio    string  `json:"bio"`
+		Avatar *string `json:"avatar"` // tidak dikirim = tetap, "" = hapus foto
 	}
 	var input Input
 	if err := c.BodyParser(&input); err != nil {
@@ -257,8 +268,11 @@ func UpdateProfile(c *fiber.Ctx) error {
 	if len([]rune(input.Name)) < 2 || len([]rune(input.Name)) > 100 {
 		return c.Status(400).JSON(fiber.Map{"success": false, "error": "Nama 2–100 karakter."})
 	}
-	input.Avatar = strings.TrimSpace(input.Avatar)
-	if !safeURL(input.Avatar, true) {
+	input.Bio = strings.TrimSpace(input.Bio)
+	if len([]rune(input.Bio)) > 300 {
+		return c.Status(400).JSON(fiber.Map{"success": false, "error": "Bio maksimal 300 karakter."})
+	}
+	if input.Avatar != nil && !safeURL(strings.TrimSpace(*input.Avatar), true) {
 		return c.Status(400).JSON(fiber.Map{"success": false, "error": "Alamat foto profil tidak valid."})
 	}
 
@@ -269,8 +283,8 @@ func UpdateProfile(c *fiber.Ctx) error {
 
 	dbUser.Name = input.Name
 	dbUser.Bio = input.Bio
-	if input.Avatar != "" {
-		dbUser.Avatar = input.Avatar
+	if input.Avatar != nil {
+		dbUser.Avatar = strings.TrimSpace(*input.Avatar)
 	}
 
 	if err := database.DB.Save(&dbUser).Error; err != nil {
@@ -368,6 +382,7 @@ func ResetPassword(c *fiber.Ctx) error {
 
 	hash, _ := bcrypt.GenerateFromPassword([]byte(input.NewPassword), 10)
 	user.Password = string(hash)
+	user.PasswordUnset = false
 	user.ResetCode = ""
 	user.ResetCodeExp = nil
 	user.ResetAttempts = 0

@@ -53,7 +53,7 @@ func UploadImage(c *fiber.Ctx) error {
 	}
 	defer file.Close()
 
-	img, err := imaging.Decode(file)
+	img, err := imaging.Decode(file, imaging.AutoOrientation(true)) // foto HP: ikuti arah kamera
 	if err != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
 			"error": "Gagal membaca format gambar",

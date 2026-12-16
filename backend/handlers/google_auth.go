@@ -215,7 +215,7 @@ func GoogleCallback(c *fiber.Ctx) error {
 		cryptorand.Read(rnd)
 		hash, _ := bcrypt.GenerateFromPassword([]byte(hex.EncodeToString(rnd)), 10)
 		now := time.Now()
-		user = models.User{Name: name, Email: email, Password: string(hash), Role: models.RoleUser, GoogleID: gu.Sub, LastLoginAt: &now}
+		user = models.User{Name: name, Email: email, Password: string(hash), Role: models.RoleUser, GoogleID: gu.Sub, PasswordUnset: true, LastLoginAt: &now}
 		if strings.HasPrefix(gu.Picture, "https://") {
 			user.Avatar = gu.Picture
 		}

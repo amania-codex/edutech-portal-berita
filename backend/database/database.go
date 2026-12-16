@@ -46,6 +46,8 @@ func Connect() {
 	// Kolom menu kategori baru pertama kali dibuat → isi menu bawaan setelah migrasi
 	menuIsNew := !database.Migrator().HasColumn(&models.Category{}, "menu_order")
 
+	passwordFlagIsNew := !database.Migrator().HasColumn(&models.User{}, "password_unset")
+
 	err = database.AutoMigrate(
 		&models.User{}, 
 		&models.Article{}, 
@@ -86,6 +88,9 @@ func Connect() {
 
 	// Arsip berita dimuat otomatis bila database masih kosong (juga di produksi)
 	SeedNews()
+	if passwordFlagIsNew {
+		markGoogleOnlyAccounts()
+	}
 	if menuIsNew {
 		seedMenuDefaults()
 	}

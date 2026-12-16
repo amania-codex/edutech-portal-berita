@@ -15,9 +15,10 @@ type ReadingHistory struct {
 	Engagement float64 `json:"-" gorm:"not null;default:0"`
 
 	// Relasi virtual untuk API response
-	NewsTitle string `json:"news_title" gorm:"->;<-:false"`
-	NewsSlug  string `json:"news_slug" gorm:"->;<-:false"`
-	NewsImage string `json:"news_image" gorm:"->;<-:false"`
+	NewsTitle    string `json:"news_title" gorm:"->;<-:false"`
+	NewsSlug     string `json:"news_slug" gorm:"->;<-:false"`
+	NewsImage    string `json:"news_image" gorm:"->;<-:false"`
+	NewsCategory string `json:"news_category" gorm:"->;<-:false"`
 }
 
 type Bookmark struct {
@@ -26,7 +27,8 @@ type Bookmark struct {
 	NewsID uint `json:"news_id" gorm:"not null;index"`
 
 	// Relasi virtual untuk API response
-	NewsTitle string `json:"news_title" gorm:"->;<-:false"`
-	NewsSlug  string `json:"news_slug" gorm:"->;<-:false"`
-	NewsImage string `json:"news_image" gorm:"->;<-:false"`
+	NewsTitle    string `json:"news_title" gorm:"->;<-:false"`
+	NewsSlug     string `json:"news_slug" gorm:"->;<-:false"`
+	NewsImage    string `json:"news_image" gorm:"->;<-:false"`
+	NewsCategory string `json:"news_category" gorm:"->;<-:false"`
 }

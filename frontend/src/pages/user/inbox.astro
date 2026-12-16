@@ -1,426 +1,70 @@
 ---
 import UserLayout from '../../layouts/UserLayout.astro';
+import Icon from '../../components/Icon.astro';
 ---
 
-<UserLayout title="Kotak Masuk" activeMenu="inbox">
-  <div class="content-wrapper">
-    <div class="dash-card">
-      <!-- Card Header -->
-      <div class="card-head">
-        <div class="head-info">
-          <h2 class="dash-card-title">Pemberitahuan & Kotak Masuk</h2>
-            <span style="display:none" class="unread-badge" id="inbox-unread-badge">
-              <span id="unread-count">0</span> Baru
-            </span>
-        </div>
-
-        <div class="head-actions">
-            <button style="display:none" id="mark-all-read" class="btn-action-text" title="Tandai seluruh pesan telah dibaca">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14">
-                <polyline points="20 6 9 17 4 12"></polyline>
-              </svg>
-              Tandai Semua Dibaca
-            </button>
-
-            <button style="display:none" id="clear-all-notifs" class="btn-action-danger" title="Bersihkan seluruh riwayat pemberitahuan">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14">
-                <path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"></path>
-              </svg>
-              Bersihkan
-            </button>
-        </div>
-      </div>
-
-      <!-- Filter Tabs -->
-      <div class="filter-tabs" id="filter-tabs" style="display:none">
-        <button class="tab-btn active" data-filter="all">Semua (<span></span>)</button>
-        <button class="tab-btn" data-filter="unread">Belum Dibaca (<span></span>)</button>
-        <button class="tab-btn" data-filter="comment">Komentar (<span></span>)</button>
-        <button class="tab-btn" data-filter="system">Sistem (<span></span>)</button>
-      </div>
-
-      <!-- Toast Feedback -->
-      <div class="alert alert-toast" id="notif-toast" style="display:none"></div>
-
-      <!-- Notification List -->
-      <div class="notif-list" id="notif-list">
-        <p>Memuat...</p>
-      </div>
-    </div>
+<UserLayout title="Kotak masuk" menu="pesan">
+  <div slot="aksi" class="actions">
+    <button type="button" class="btn plain small" id="mark-all-read" hidden><Icon name="check-all" size={18} />Tandai dibaca</button>
+    <button type="button" class="btn plain small danger" id="clear-all-notifs" hidden><Icon name="trash" size={18} />Hapus semua</button>
   </div>
 
+  <div class="chips" id="filters" role="group" aria-label="Saring pesan" hidden>
+    <button type="button" class="chip" data-filter="all" aria-pressed="true">Semua <span></span></button>
+    <button type="button" class="chip" data-filter="unread" aria-pressed="false">Belum dibaca <span></span></button>
+    <button type="button" class="chip" data-filter="comment" aria-pressed="false">Komentar <span></span></button>
+    <button type="button" class="chip" data-filter="system" aria-pressed="false">Sistem <span></span></button>
+  </div>
+
+  <ul class="panel list" id="notif-list" aria-live="polite"><li class="sk"></li><li class="sk"></li><li class="sk"></li></ul>
+
   <template id="empty-template">
-          <div class="empty-state" id="notif-empty">
-            <div class="empty-icon-wrap">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
-                <polyline points="22,6 12,13 2,6"></polyline>
-              </svg>
-            </div>
-            <h3>Kotak Masuk Anda Bersih</h3>
-            <p>Pemberitahuan interaksi komentar, balasan diskusi, dan informasi sistem akan muncul di sini.</p>
-          </div>
+    <li class="empty">
+      <Icon name="mail" size={36} />
+      <h2>Kotak masuk kosong</h2>
+      <p>Balasan komentar dan informasi akun Anda akan muncul di sini.</p>
+    </li>
   </template>
   <template id="notif-template">
-    <div class="notif-card">
-      <div class="notif-icon-box">
-        <span data-icon="like"><svg viewBox="0 0 24 24" fill="currentColor">
-                      <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
-                    </svg></span>
-        <span data-icon="reply"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
-                    </svg></span>
-        <span data-icon="system"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
-                      <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
-                    </svg></span>
-      </div>
-      <div class="notif-body">
-        <div class="notif-header-line">
-          <span class="notif-type-tag"></span>
-          <span class="notif-time"></span>
-        </div>
-        <p class="notif-message"><strong class="sender-name"></strong><span class="notif-text"></span></p>
-        <a class="notif-link-action">Lihat Diskusi di Berita →</a>
-      </div>
-      <div class="notif-card-actions">
-        <span class="unread-dot" title="Belum dibaca"></span>
-        <button class="btn-delete-notif" title="Hapus pemberitahuan ini" aria-label="Hapus notifikasi">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14">
-                      <line x1="18" y1="6" x2="6" y2="18"></line>
-                      <line x1="6" y1="6" x2="18" y2="18"></line>
-                    </svg>
-                  </button>
-      </div>
-    </div>
+    <li class="notif-card">
+      <span class="kind">
+        <Icon name="heart" class="k-like" /><Icon name="comment" class="k-reply" /><Icon name="bell" class="k-system" />
+      </span>
+      <button type="button" class="open">
+        <span class="text"><strong class="sender"></strong><span class="message"></span></span>
+        <span class="row-meta"></span>
+        <span class="go">Buka berita</span>
+      </button>
+      <button type="button" class="icon-btn danger remove" aria-label="Hapus pesan ini"><Icon name="trash" /></button>
+    </li>
   </template>
 </UserLayout>
 
-<style>
-  .content-wrapper {
-    max-width: 900px;
-    margin: 0 auto;
-  }
-
-  .dash-card {
-    background: var(--color-bg-card);
-    border: 1px solid var(--color-border);
-    border-radius: 14px;
-    padding: 24px;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.04);
-  }
-
-  .card-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 20px;
-    border-bottom: 1px solid var(--color-border);
-    padding-bottom: 16px;
-    flex-wrap: wrap;
-    gap: 12px;
-  }
-
-  .head-info {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-  }
-
-  .dash-card-title {
-    font-size: 18px;
-    font-weight: 800;
-    color: var(--color-text-primary);
-    margin: 0;
-  }
-
-  .unread-badge {
-    font-size: 12px;
-    font-weight: 700;
-    background: var(--color-accent);
-    color: white;
-    padding: 3px 10px;
-    border-radius: 20px;
-  }
-
-  .head-actions {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-
-  .btn-action-text {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    background: rgba(59, 130, 246, 0.1);
-    color: #3b82f6;
-    border: 1px solid rgba(59, 130, 246, 0.25);
-    padding: 6px 12px;
-    border-radius: 8px;
-    font-size: 12.5px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.15s ease;
-  }
-
-  .btn-action-text:hover {
-    background: rgba(59, 130, 246, 0.2);
-  }
-
-  .btn-action-danger {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    background: none;
-    border: 1px solid rgba(239, 68, 68, 0.3);
-    color: #ef4444;
-    padding: 6px 12px;
-    border-radius: 8px;
-    font-size: 12.5px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.15s ease;
-  }
-
-  .btn-action-danger:hover {
-    background: rgba(239, 68, 68, 0.1);
-    border-color: #ef4444;
-  }
-
-  /* Filter Tabs */
-  .filter-tabs {
-    display: flex;
-    gap: 8px;
-    margin-bottom: 20px;
-    flex-wrap: wrap;
-    border-bottom: 1px solid var(--color-border);
-    padding-bottom: 12px;
-  }
-
-  .tab-btn {
-    padding: 6px 14px;
-    border-radius: 20px;
-    font-size: 12.5px;
-    font-weight: 600;
-    border: 1px solid var(--color-border);
-    background: var(--color-surface);
-    color: var(--color-text-secondary);
-    cursor: pointer;
-    transition: all 0.15s ease;
-  }
-
-  .tab-btn:hover {
-    color: var(--color-text-primary);
-    border-color: var(--color-border-light);
-  }
-
-  .tab-btn.active {
-    background: var(--color-accent);
-    color: white;
-    border-color: var(--color-accent);
-  }
-
-  .alert-toast {
-    padding: 10px 16px;
-    border-radius: 8px;
-    font-size: 13.5px;
-    font-weight: 500;
-    margin-bottom: 16px;
-    background: rgba(34, 197, 94, 0.12);
-    color: #22c55e;
-    border: 1px solid rgba(34, 197, 94, 0.25);
-  }
-
-  /* Notification List */
-  .notif-list {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-
-  .notif-card {
-    display: flex;
-    align-items: flex-start;
-    gap: 16px;
-    padding: 16px;
-    border-radius: 12px;
-    border: 1px solid var(--color-border);
-    background: var(--color-surface);
-    transition: all 0.2s ease;
-  }
-
-  .notif-card:hover {
-    border-color: rgba(230, 57, 70, 0.4);
-    box-shadow: 0 4px 12px rgba(0,0,0,0.05);
-  }
-
-  .notif-card.unread {
-    background: rgba(230, 57, 70, 0.04);
-    border-color: rgba(230, 57, 70, 0.25);
-  }
-
-  /* Icon Box */
-  .notif-icon-box {
-    width: 42px;
-    height: 42px;
-    border-radius: 10px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-  }
-
-  .notif-icon-box svg {
-    width: 20px;
-    height: 20px;
-  }
-
-  .icon-like {
-    background: rgba(239, 68, 68, 0.12);
-    color: #ef4444;
-  }
-
-  .icon-reply {
-    background: rgba(59, 130, 246, 0.12);
-    color: #3b82f6;
-  }
-
-  .icon-system {
-    background: rgba(245, 158, 11, 0.12);
-    color: #f59e0b;
-  }
-
-  .notif-body {
-    flex: 1;
-    min-width: 0;
-  }
-
-  .notif-header-line {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin-bottom: 4px;
-  }
-
-  .notif-type-tag {
-    font-size: 11px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: var(--color-text-muted);
-  }
-
-  .notif-time {
-    font-size: 11.5px;
-    color: var(--color-text-muted);
-  }
-
-  .notif-message {
-    margin: 0 0 6px;
-    font-size: 14px;
-    color: var(--color-text-primary);
-    line-height: 1.5;
-  }
-
-  .sender-name {
-    font-weight: 700;
-    color: var(--color-text-primary);
-  }
-
-  .notif-link-action {
-    display: inline-block;
-    font-size: 12.5px;
-    font-weight: 600;
-    color: var(--color-accent);
-    text-decoration: none;
-    transition: opacity 0.15s;
-  }
-
-  .notif-link-action:hover {
-    text-decoration: underline;
-  }
-
-  .notif-card-actions {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-shrink: 0;
-  }
-
-  .unread-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--color-accent);
-  }
-
-  .btn-delete-notif {
-    width: 28px;
-    height: 28px;
-    border-radius: 6px;
-    border: none;
-    background: none;
-    color: var(--color-text-muted);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    transition: all 0.15s;
-  }
-
-  .btn-delete-notif:hover {
-    background: rgba(239, 68, 68, 0.1);
-    color: #ef4444;
-  }
-
-  /* Empty State */
-  .empty-state {
-    padding: 60px 20px;
-    text-align: center;
-    color: var(--color-text-muted);
-  }
-
-  .empty-icon-wrap {
-    width: 64px;
-    height: 64px;
-    border-radius: 50%;
-    background: rgba(230, 57, 70, 0.08);
-    color: var(--color-accent);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    margin: 0 auto 16px;
-  }
-
-  .empty-icon-wrap svg {
-    width: 30px;
-    height: 30px;
-  }
-
-  .empty-state h3 {
-    margin: 0 0 8px;
-    font-size: 17px;
-    font-weight: 700;
-    color: var(--color-text-primary);
-  }
-
-  .empty-state p {
-    margin: 0 auto;
-    font-size: 13.5px;
-    max-width: 440px;
-    color: var(--color-text-secondary);
-    line-height: 1.5;
-  }
+<style is:global>
+  .notif-card { display: flex; align-items: flex-start; gap: 12px; padding: 6px 8px 6px 14px; transition: background 0.2s; }
+  .notif-card:first-child { border-radius: 13px 13px 0 0; }
+  .notif-card:last-child { border-radius: 0 0 13px 13px; }
+  .notif-card:only-child { border-radius: 13px; }
+  .notif-card.unread { background: var(--tint); }
+  .notif-card .kind { display: grid; place-items: center; flex: none; width: 40px; height: 40px; margin-top: 10px; border-radius: 50%; background: var(--bg); color: var(--mute); }
+  .notif-card.unread .kind { background: var(--teal); color: var(--panel); }
+  .notif-card .open { display: grid; gap: 3px; flex: 1; min-width: 0; padding: 10px 4px; border: 0; border-radius: 8px; background: none; text-align: left; line-height: 1.45; }
+  .notif-card .text { overflow-wrap: anywhere; }
+  .notif-card.unread .message { font-weight: 600; }
+  .notif-card .go { color: var(--link); font-weight: 600; font-size: 0.875rem; }
+  .notif-card .open:hover .go { text-decoration: underline; text-underline-offset: 3px; }
+  .notif-card.unread .row-meta { color: var(--soft); }
+  .notif-card .remove { margin-top: 8px; }
 </style>
 
 <script>
-  import { api, clone, createdAt, el, getJSON, relativeTime, rowId, setText, show, toast } from '../../lib/client';
+  import { api, clone, createdAt, el, relativeTime, rowId } from '../../lib/client';
+  import { notifications, notify, setUnread } from '../../lib/akun';
   import { showError } from '../../lib/error-modal';
   import { askConfirm } from '../../lib/confirm-modal';
 
   const list = el('notif-list') as HTMLElement;
-  const tags: Record<string, string> = { system: 'Sistem', reply: 'Balasan Komentar', like: 'Suka Komentar' };
+  const chips = [...document.querySelectorAll<HTMLElement>('#filters .chip')];
   const filters: Record<string, (n: any) => boolean> = {
     all: () => true,
     unread: (n) => !n.is_read,
@@ -430,63 +74,78 @@ import UserLayout from '../../layouts/UserLayout.astro';
   let items: any[] = [];
   let filter = 'all';
 
+  async function open(n: any) {
+    if (!n.is_read) {
+      n.is_read = true;
+      const sent = api(`/user/notifications/${rowId(n)}/read`, { method: 'POST', keepalive: true }).catch(() => null);
+      if (!n.news_slug) {
+        await sent;
+        return render();
+      }
+    }
+    if (n.news_slug) location.href = `/berita/${n.news_slug}`;
+  }
+
+  async function remove(n: any) {
+    const res = await api(`/user/notifications/${rowId(n)}`, { method: 'DELETE' }).catch(() => null);
+    if (!res?.ok) return showError('Pesan gagal dihapus. Silakan coba lagi.');
+    items = items.filter((x) => x !== n);
+    render();
+    notify('Pesan dihapus.');
+  }
+
   function render() {
     const unread = items.filter(filters.unread).length;
-    el('unread-count').textContent = String(unread);
-    show(el('inbox-unread-badge'), unread > 0);
-    show(el('mark-all-read'), unread > 0);
-    show(el('clear-all-notifs'), items.length > 0);
-    show(el('filter-tabs'), items.length > 0);
-    document.querySelectorAll<HTMLElement>('.tab-btn').forEach((b) => {
-      b.classList.toggle('active', b.dataset.filter === filter);
-      setText(b, 'span', items.filter(filters[b.dataset.filter!]).length);
+    setUnread(unread);
+    el('mark-all-read').hidden = unread === 0;
+    el('clear-all-notifs').hidden = !items.length;
+    el('filters').hidden = !items.length;
+    chips.forEach((c) => {
+      c.setAttribute('aria-pressed', String(c.dataset.filter === filter));
+      c.querySelector('span')!.textContent = String(items.filter(filters[c.dataset.filter!]).length);
     });
     if (!items.length) return list.replaceChildren(clone('empty-template'));
-    list.replaceChildren(...items.filter(filters[filter]).map((n) => {
+    const shown = items.filter(filters[filter]);
+    if (!shown.length) {
+      const note = document.createElement('li');
+      note.className = 'empty';
+      note.textContent = filter === 'unread' ? 'Semua pesan sudah dibaca.' : 'Belum ada pesan di bagian ini.';
+      return list.replaceChildren(note);
+    }
+    list.replaceChildren(...shown.map((n) => {
       const node = clone('notif-template');
       node.querySelector('.notif-card')!.classList.toggle('unread', !n.is_read);
-      node.querySelector('.notif-icon-box')!.classList.add(`icon-${n.type}`);
-      node.querySelectorAll<HTMLElement>('[data-icon]').forEach((i) => { if (i.dataset.icon !== n.type) i.remove(); });
-      setText(node, '.notif-type-tag', tags[n.type] || tags.like);
-      setText(node, '.notif-time', relativeTime(createdAt(n)));
-      setText(node, '.sender-name', n.type !== 'system' && n.sender_name ? `${n.sender_name} ` : '');
-      setText(node, '.notif-text', n.message);
-      const link = node.querySelector('.notif-link-action') as HTMLAnchorElement;
-      if (n.news_slug) {
-        link.href = `/berita/${n.news_slug}`;
-        link.addEventListener('click', () => { api(`/user/notifications/${rowId(n)}/read`, { method: 'POST', keepalive: true }); });
-      } else link.remove();
-      if (n.is_read) node.querySelector('.unread-dot')!.remove();
-      node.querySelector('.btn-delete-notif')!.addEventListener('click', async () => {
-        const res = await api(`/user/notifications/${rowId(n)}`, { method: 'DELETE' }).catch(() => null);
-        if (!res?.ok) return showError('Gagal menghapus pemberitahuan.');
-        items = items.filter((x) => x !== n);
-        render();
-        toast('notif-toast', 'Pemberitahuan berhasil dihapus.');
-      });
+      const kind = ['like', 'reply'].includes(n.type) ? n.type : 'system';
+      node.querySelectorAll('.kind .icon').forEach((i) => { if (!i.classList.contains(`k-${kind}`)) i.remove(); });
+      node.querySelector('.sender')!.textContent = kind !== 'system' && n.sender_name ? `${n.sender_name} ` : '';
+      node.querySelector('.message')!.textContent = n.message;
+      node.querySelector('.row-meta')!.textContent = relativeTime(createdAt(n)) + (n.is_read ? '' : ' · Belum dibaca');
+      if (!n.news_slug) node.querySelector('.go')!.remove();
+      node.querySelector('.open')!.addEventListener('click', () => open(n));
+      node.querySelector('.remove')!.addEventListener('click', () => remove(n));
       return node;
     }));
   }
 
-  document.querySelectorAll<HTMLElement>('.tab-btn').forEach((b) => b.addEventListener('click', () => { filter = b.dataset.filter!; render(); }));
+  chips.forEach((c) => c.addEventListener('click', () => { filter = c.dataset.filter!; render(); }));
 
   el('mark-all-read').addEventListener('click', async () => {
     const res = await api('/user/notifications/read-all', { method: 'POST' }).catch(() => null);
-    if (!res?.ok) return showError('Gagal menandai pemberitahuan.');
+    if (!res?.ok) return showError('Pesan gagal ditandai. Silakan coba lagi.');
     items.forEach((n) => { n.is_read = true; });
     render();
-    toast('notif-toast', 'Semua pemberitahuan telah ditandai dibaca.');
+    notify('Semua pesan ditandai dibaca.');
   });
 
   el('clear-all-notifs').addEventListener('click', async () => {
-    if (!(await askConfirm({ title: 'Bersihkan semua pemberitahuan?', message: 'Semua pemberitahuan di kotak masuk Anda dihapus.', confirmText: 'Ya, Bersihkan' }))) return;
+    if (!(await askConfirm({ title: 'Hapus semua pesan?', message: 'Semua pesan di kotak masuk Anda dihapus dan tidak bisa dikembalikan.', confirmText: 'Ya, hapus semua' }))) return;
     const res = await api('/user/notifications', { method: 'DELETE' }).catch(() => null);
-    if (!res?.ok) return showError('Gagal membersihkan pemberitahuan.');
+    if (!res?.ok) return showError('Pesan gagal dihapus. Silakan coba lagi.');
     items = [];
     render();
-    toast('notif-toast', 'Semua pemberitahuan berhasil dibersihkan.');
+    notify('Kotak masuk dikosongkan.');
   });
 
-  getJSON('/user/notifications').then((data) => { items = data || []; render(); })
-    .catch(() => { list.textContent = 'Gagal memuat pemberitahuan. Silakan coba lagi.'; window.showErrorModal('Gagal memuat pemberitahuan. Silakan coba lagi.'); });
+  notifications().then((data) => { items = data; render(); })
+    .catch(() => { list.innerHTML = '<li class="empty">Pesan belum bisa dimuat. Muat ulang halaman untuk mencoba lagi.</li>'; });
 </script>

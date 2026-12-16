@@ -20,11 +20,11 @@ func GetReadingHistory(c *fiber.Ctx) error {
 
 	histories := make([]models.ReadingHistory, 0)
 	database.DB.Table("reading_histories").
-		Select("reading_histories.*, articles.title as news_title, articles.slug as news_slug, articles.image_url as news_image").
-		Joins("LEFT JOIN articles ON reading_histories.news_id = articles.id").
+		Select("reading_histories.*, articles.title as news_title, articles.slug as news_slug, articles.image_url as news_image, articles.category as news_category").
+		Joins("JOIN articles ON reading_histories.news_id = articles.id AND articles.deleted_at IS NULL AND articles.is_published = 1").
 		Where("reading_histories.user_id = ? AND reading_histories.deleted_at IS NULL", userID).
 		Order("reading_histories.read_at desc").
-		Limit(30).
+		Limit(100).
 		Scan(&histories)
 
 	return c.JSON(histories)
@@ -65,8 +65,8 @@ func GetBookmarks(c *fiber.Ctx) error {
 
 	bookmarks := make([]models.Bookmark, 0)
 	database.DB.Table("bookmarks").
-		Select("bookmarks.*, articles.title as news_title, articles.slug as news_slug, articles.image_url as news_image").
-		Joins("LEFT JOIN articles ON bookmarks.news_id = articles.id").
+		Select("bookmarks.*, articles.title as news_title, articles.slug as news_slug, articles.image_url as news_image, articles.category as news_category").
+		Joins("JOIN articles ON bookmarks.news_id = articles.id AND articles.deleted_at IS NULL AND articles.is_published = 1").
 		Where("bookmarks.user_id = ? AND bookmarks.deleted_at IS NULL", userID).
 		Order("bookmarks.created_at desc").
 		Scan(&bookmarks)

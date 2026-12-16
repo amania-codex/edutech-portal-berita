@@ -505,7 +505,7 @@ try {
   await fill('#video_section_title', `EnhaPodcast ${run}`);
   await submit('#video-settings');
   check('video: judul kolom tersimpan', await until(`!document.getElementById('vs-ok').hidden`));
-  check('situs: kolom video di beranda', await eventually('/', `data-play="aqz-KE-bpKQ"`) && (await pageHas('/', `EnhaPodcast ${run}`)).has);
+  check('situs: kolom video di beranda', await eventually('/', `data-play="aqz-KE-bpKQ"`) && await eventually('/', `EnhaPodcast ${run}`));
   check('situs: menu Video & halaman /video', (await pageHas('/', 'href="/video"')).has && (await pageHas('/video', `EnhaPodcast Uji ${run}`)).has);
   check('situs: keterangan video tidak tampil di beranda maupun /video', !(await pageHas('/video', `Keterangan video ${run}`)).has && !(await pageHas('/', `Keterangan video ${run}`)).has);
   await go('/');
@@ -599,8 +599,13 @@ try {
   })());
   await go('/user/bookmarks/');
   check('halaman Berita Disimpan memuat berita', await until(`document.getElementById('bookmark-list').textContent.includes(${js(run)})`));
+  await click('#bookmark-list .icon-btn');
+  check('Berita Disimpan: hapus satu berita', await until(`document.querySelectorAll('#bookmark-list .empty').length === 1`));
   await go('/user/history/');
   check('Riwayat Baca memuat berita', await until(`document.getElementById('history-list').textContent.includes(${js(run)})`));
+  const histRows = await ev(`document.querySelectorAll('#history-list .row').length`);
+  await click('#history-list .icon-btn');
+  check('Riwayat Baca: hapus satu berita', await until(`document.querySelectorAll('#history-list .row').length === ${histRows - 1}`), histRows);
   await go('/user/inbox/');
   check('Kotak Masuk memuat pesan selamat datang', await until(`document.getElementById('notif-list').textContent.includes('Selamat datang')`));
   await until(`getComputedStyle(document.getElementById('mark-all-read')).display !== 'none'`, 3000);
@@ -617,19 +622,56 @@ try {
   check('profil: simpan', await until(`location.pathname.startsWith('/user') && document.getElementById('p-name')?.textContent === 'Pembaca Diubah'`, 12000));
   check('profil: bio & foto tampil', await until(`document.getElementById('p-bio').textContent.includes('Suka membaca') && document.getElementById('p-avatar').naturalWidth > 0`));
 
+  await go('/user/edit/');
+  await until(`!document.getElementById('remove-photo').hidden`);
+  await fill('#name', ' ');
+  await submit('#edit-profile-form');
+  check('profil: nama kosong ditolak', await until(`document.getElementById('name-hint').textContent.includes('wajib')`));
+  await fill('#name', 'Pembaca Diubah');
+  await click('#remove-photo');
+  await submit('#edit-profile-form');
+  check('profil: hapus foto', await until(`location.pathname.replace(/\\/$/, '') === '/user' && document.getElementById('notify').textContent.includes('tersimpan') && document.getElementById('p-avatar').hidden`, 12000));
+  check('profil: terakhir dibaca tampil', await until(`document.querySelectorAll('#recent .row-title').length > 0`));
+  // --- sakelar newsletter: daftar → menunggu konfirmasi
+  await until(`!document.getElementById('news-switch').disabled`);
+  await click('#news-switch');
+  check('profil: sakelar newsletter mendaftar', await until(`!document.getElementById('news-switch').disabled && /konfirmasi|setiap pagi/.test(document.getElementById('news-note').textContent) && document.getElementById('notify').textContent !== ''`));
+  // --- HP kecil: semua halaman akun muat di layar dan tab bawah tampil
+  await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 640, deviceScaleFactor: 1, mobile: true });
+  for (const p of ['', '/edit', '/password', '/history', '/bookmarks', '/inbox', '/tickets']) {
+    await go(`/user${p}`);
+    await until(`!document.querySelector('main .sk')`);
+    const wide = await ev(`(() => { const w = document.documentElement.clientWidth; const inChips = (e) => e.closest('.chips');
+      return [...document.querySelectorAll('body *')].filter((e) => !inChips(e) && e.getBoundingClientRect().width > 1 && e.getBoundingClientRect().right > w + 1).map((e) => e.tagName + '.' + e.className).slice(0, 4)
+        .concat(document.documentElement.scrollWidth > w ? ['bergeser ke samping'] : []); })()`);
+    check(`HP 320px: /user${p} muat di layar`, Array.isArray(wide) && wide.length === 0, wide);
+  }
+  check('HP: kolom isian ≥16px (tidak membesar sendiri di iPhone) & tombol ≥40px', (await (async () => {
+    await go('/user/password');
+    return ev(`[...document.querySelectorAll('main input.input')].every((e) => parseFloat(getComputedStyle(e).fontSize) >= 16) && [...document.querySelectorAll('main button, nav a')].filter((e) => e.offsetParent).every((e) => e.getBoundingClientRect().height >= 40)`);
+  })()) === true);
+  await send('Emulation.setDeviceMetricsOverride', { width: 1300, height: 950, deviceScaleFactor: 1, mobile: false });
+
   await go('/user/password/');
   await fill('#old-password', 'rahasia-awal-1');
   await fill('#new-password', 'rahasia-baru-2');
   await fill('#confirm-password', 'beda');
   await submit('#password-form');
-  check('ganti password: ulangan beda ditolak', await until(`document.getElementById('error-msg').textContent.includes('tidak sama')`));
+  check('ganti password: ulangan beda ditolak (pesan di kolomnya)', await until(`document.getElementById('confirm-password-hint').textContent.includes('tidak sama') && document.activeElement.id === 'confirm-password'`));
+  await click('[data-show="new-password"]');
+  check('ganti password: tombol mata menampilkan password', (await ev(`document.getElementById('new-password').type === 'text' && document.querySelector('[data-show="new-password"]').getAttribute('aria-label').startsWith('Sembunyikan')`)) === true);
+  check('ganti password: satu ikon mata yang tampak', (await ev(`[...document.querySelectorAll('[data-show]')].every((b) => [...b.querySelectorAll('svg')].filter((i) => i.getBoundingClientRect().width > 0).length === 1)`)) === true);
+  await fill('#new-password', 'abc');
+  check('ganti password: terlalu pendek dijelaskan', await until(`document.getElementById('new-password-hint').textContent.includes('Kurang 3')`));
+  await fill('#new-password', 'rahasia-baru-2');
+  check('ganti password: kekuatan password tampil', Number(await ev(`document.getElementById('meter').dataset.level`)) >= 3);
   await fill('#old-password', 'salah-total');
   await fill('#confirm-password', 'rahasia-baru-2');
   await submit('#password-form');
-  check('ganti password: password lama salah ditolak', await until(`document.getElementById('error-msg').textContent.toLowerCase().includes('salah')`));
+  check('ganti password: password lama salah ditolak', await until(`document.getElementById('old-password-hint').textContent.includes('salah')`));
   await fill('#old-password', 'rahasia-awal-1');
   await submit('#password-form');
-  check('ganti password: berhasil', await until(`document.getElementById('success-msg').textContent.includes('berhasil')`));
+  check('ganti password: berhasil', await until(`document.getElementById('notify').textContent.includes('berhasil') && document.getElementById('new-password').value === ''`));
   check('logout pengguna', await logout());
   check('login dengan password baru', await login(userEmail, 'rahasia-baru-2') && (await path_()).startsWith('/user'));
   await logout();

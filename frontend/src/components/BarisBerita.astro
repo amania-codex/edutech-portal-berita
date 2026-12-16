@@ -1,0 +1,16 @@
+---
+import Icon from './Icon.astro';
+// Templat baris berita; diisi newsRow() di lib/akun.ts
+---
+<template id="baris-berita">
+  <li class="row">
+    <a class="row-link">
+      <img class="thumb" alt="" width="112" height="76" loading="lazy" />
+      <span class="row-body">
+        <span class="row-title"></span>
+        <span class="row-meta"></span>
+      </span>
+    </a>
+    <button type="button" class="icon-btn danger"><Icon name="trash" /></button>
+  </li>
+</template>
