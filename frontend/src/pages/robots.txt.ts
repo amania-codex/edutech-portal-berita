@@ -11,6 +11,7 @@ export const GET: APIRoute = ({ url }) => {
     'Disallow: /login',
     'Disallow: /register',
     'Disallow: /cari',
+    'Disallow: /newsletter/',
     'Disallow: /api/',
     '',
     `Sitemap: ${origin}/sitemap.xml`,

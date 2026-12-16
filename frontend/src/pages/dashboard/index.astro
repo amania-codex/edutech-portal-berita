@@ -95,6 +95,14 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
           <span>Pelanggan newsletter <b id="subscribers">0</b></span>
           <button type="button" id="download-subscribers">Unduh CSV</button>
         </div>
+        <div class="newsletter-status admin-only">
+          <p id="newsletter-status" role="status"></p>
+          <form id="newsletter-test" hidden>
+            <label class="sr-only" for="newsletter-test-email">Alamat untuk email uji</label>
+            <input id="newsletter-test-email" type="email" placeholder="Alamat email untuk uji" required />
+            <button type="submit">Kirim uji</button>
+          </form>
+        </div>
       </section>
     </div>
   </div>
@@ -193,8 +201,13 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
   .btn-analysis:hover { color: var(--color-text-primary); }
   .newsletter-box { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--color-border); font-size: 13px; color: var(--color-text-secondary); }
   .newsletter-box b { color: var(--color-text-primary); font-weight: 600; margin-left: 4px; }
-  .newsletter-box button { height: 30px; padding: 0 10px; background: var(--color-bg-card); border: 1px solid var(--color-border-light); color: var(--color-text-primary); border-radius: 7px; font: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer; }
-  .newsletter-box button:hover { background: var(--color-surface); }
+  .newsletter-status p { margin: 10px 0 0; font-size: 12.5px; line-height: 1.6; color: var(--color-text-secondary); overflow-wrap: anywhere; }
+  .newsletter-status form { display: flex; gap: 8px; margin-top: 10px; }
+  .newsletter-status form[hidden] { display: none; }
+  .newsletter-status input { flex: 1; min-width: 0; height: 30px; padding: 0 10px; background: var(--color-bg-card); border: 1px solid var(--color-border-light); border-radius: 7px; color: var(--color-text-primary); font: inherit; font-size: 12.5px; }
+  .newsletter-status button:disabled { opacity: 0.6; cursor: default; }
+  .newsletter-box button, .newsletter-status button { height: 30px; padding: 0 10px; background: var(--color-bg-card); border: 1px solid var(--color-border-light); color: var(--color-text-primary); border-radius: 7px; font: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer; }
+  .newsletter-box button:hover, .newsletter-status button:hover { background: var(--color-surface); }
 
   @media (max-width: 1200px) {
     .dash-lower { grid-template-columns: minmax(0, 1fr); }
@@ -209,11 +222,12 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
 </style>
 
 <script>
-  import { clone, el, getJSON, setText, show } from '../../lib/client';
+  import { clone, el, errorText, getJSON, sendJSON, setText, show } from '../../lib/client';
   import { normalizeNews } from '../../lib/news';
 
   getJSON('/auth/profile').then((u) => {
     el('welcome-name').textContent = u.name;
+    if (u.role === 'admin') loadNewsletter();
     if (u.role === 'penulis') el('welcome-sub').textContent = 'Angka di bawah ini dihitung dari berita yang Anda tulis.';
     if (u.role === 'kontributor') el('welcome-sub').textContent = 'Tulisan Anda terbit setelah disetujui editor. Angka di bawah dihitung dari tulisan Anda.';
   }).catch(() => {});
@@ -242,10 +256,35 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
     }
   }).catch(() => {});
 
+  // Pengiriman newsletter: keadaan pengirim email dan tombol uji
+  async function loadNewsletter() {
+    const s = await getJSON('/admin/newsletter/status').catch(() => null);
+    if (!s) return;
+    el('newsletter-status').textContent = !s.configured
+      ? 'Email belum terkirim ke pelanggan: pengirim email (SMTP) belum diatur di server.'
+      : `${s.active} aktif, ${s.pending} menunggu konfirmasi. Terkirim hari ini: ${s.receivedToday}. Jadwal: setiap hari pukul ${String(s.hour).padStart(2, '0')}.00 WIB.${s.lastError ? ` Pengiriman terakhir gagal: ${s.lastError}` : ''}`;
+    el('newsletter-test').hidden = !s.configured;
+  }
+  el('newsletter-test').addEventListener('submit', async (e: SubmitEvent) => {
+    e.preventDefault();
+    const button = e.submitter as HTMLButtonElement;
+    button.disabled = true;
+    button.textContent = 'Mengirim…';
+    try {
+      const res = await sendJSON('/admin/newsletter/uji', 'POST', { email: el('newsletter-test-email').value.trim() });
+      if (res.ok) el('newsletter-status').textContent = (await res.json()).message;
+      else alert(await errorText(res, 'Email uji gagal dikirim.'));
+    } catch {
+      alert('Server tidak dapat dihubungi. Silakan coba lagi.');
+    }
+    button.disabled = false;
+    button.textContent = 'Kirim uji';
+  });
+
   el('download-subscribers').addEventListener('click', async () => {
     try {
       const subs: any[] = await getJSON('/admin/newsletter');
-      const csv = ['email,tanggal_daftar', ...subs.map((x) => `${x.email},${x.created_at}`)].join('\n');
+      const csv = ['email,tanggal_daftar,tanggal_konfirmasi,edisi_terakhir', ...subs.map((x) => `${x.email},${x.created_at},${x.confirmed_at || ''},${x.last_edition || ''}`)].join('\n');
       const link = document.createElement('a');
       link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
       link.download = 'pelanggan-newsletter.csv';

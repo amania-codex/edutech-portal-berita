@@ -75,6 +75,8 @@ check() {
     die "Perbaiki dulu hal di atas. Belum ada yang diubah."
   fi
   ok "backend di 127.0.0.1:$PORT, tampilan di 127.0.0.1:$WEB_PORT, situs $SITE_URL"
+  if [ -n "$(env_get SMTP_HOST)" ]; then ok "email newsletter lewat $(env_get SMTP_HOST) ($(env_get SMTP_USER))"
+  else printf '   ! email newsletter belum aktif: isi SMTP_HOST, SMTP_USER, SMTP_PASSWORD di backend/.env\n'; fi
 }
 
 # Tanya sekali di awal. Tanpa terminal (mis. CI/cron) dan tanpa pilihan: tetap backup, agar aman.

@@ -116,7 +116,13 @@ func Setup(app *fiber.App) {
 	api.Post("/news/:id<int>/revisions/:rid<int>/restore", middleware.Protected(), middleware.StaffOnly(), handlers.RestoreRevision)
 
 	api.Post("/newsletter", limiter.New(limiter.Config{Max: 10, Expiration: 1 * time.Minute}), handlers.Subscribe)
+	newsletterLimiter := limiter.New(limiter.Config{Max: 30, Expiration: 1 * time.Minute})
+	api.Post("/newsletter/konfirmasi", newsletterLimiter, handlers.ConfirmSubscription)
+	api.Post("/newsletter/berhenti", newsletterLimiter, handlers.Unsubscribe)
+	api.Get("/newsletter/berhenti", handlers.UnsubscribePage)
 	api.Get("/admin/newsletter", middleware.Protected(), middleware.AdminOnly(), handlers.GetSubscribers)
+	api.Get("/admin/newsletter/status", middleware.Protected(), middleware.AdminOnly(), handlers.GetNewsletterStatus)
+	api.Post("/admin/newsletter/uji", middleware.Protected(), middleware.AdminOnly(), limiter.New(limiter.Config{Max: 5, Expiration: 1 * time.Minute}), handlers.TestNewsletter)
 	api.Get("/admin/stats", middleware.Protected(), middleware.StaffOnly(), handlers.GetAdminStats)
 
 	// Tim redaksi: akun, riwayat aktivitas

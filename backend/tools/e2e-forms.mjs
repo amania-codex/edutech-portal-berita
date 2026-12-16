@@ -462,6 +462,9 @@ try {
   await fill('#emailInput', subscriber);
   await submit('#newsletterForm');
   check('newsletter: daftar', await until(`document.getElementById('newsletterMessage').textContent.includes('Terima kasih')`));
+  await go('/newsletter/konfirmasi?token=tautan-palsu');
+  check('newsletter: tautan konfirmasi palsu dijelaskan', await until(`document.getElementById('nl-title').textContent === 'Tautan tidak berlaku'`));
+  await go('/');
   await click('#searchToggle');
   await fill('#searchInput', `Uji Form ${run}`);
   await ev(`document.getElementById('searchInput').form.requestSubmit()`);

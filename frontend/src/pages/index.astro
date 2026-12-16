@@ -458,7 +458,7 @@ const displayEvents = eventsList
     toastTimer = setTimeout(() => toast.classList.remove("show"), 2800);
   }
 
-  // Newsletter submission simulation
+  // Pendaftaran newsletter
   const newsletterForm = document.getElementById("newsletterForm");
   const emailInput = document.getElementById("emailInput");
   const newsletterMsg = document.getElementById("newsletterMessage");
@@ -492,7 +492,7 @@ const displayEvents = eventsList
       }
       if (ok) {
         emailInput.value = "";
-        showToast("Terima kasih sudah berlangganan newsletter!");
+        showToast(message);
       }
     });
   }

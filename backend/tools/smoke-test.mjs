@@ -1043,6 +1043,57 @@ await call('DELETE', `/api/news/${kj.ID}`, { cookie: edt.cookie });
   await call('DELETE', `/api/news/${sn.ID}`, { cookie: admin });
 }
 
+// ---------- newsletter (CI memakai server email tiruan; tanpa SMTP: pendaftar hanya disimpan) ----------
+{
+  const post = (path, body, cookie) => call('POST', path, { body, cookie });
+  const st = await call('GET', '/api/admin/newsletter/status', { cookie: admin });
+  check('newsletter: status hanya untuk admin', st.status === 200 && (await call('GET', '/api/admin/newsletter/status', { cookie: user })).status === 403 && (await post('/api/admin/newsletter/uji', { email: 'a@contoh.id' }, user)).status === 403);
+  const reader = `newsletter-${run}@contoh.id`;
+  check('newsletter: email tidak valid ditolak', (await post('/api/newsletter', { email: 'a.b@contoh' })).status === 400);
+  r = await post('/api/newsletter', { email: reader });
+  const again = await post('/api/newsletter', { email: reader });
+  check('newsletter: daftar ulang dijawab sama (tidak membocorkan pelanggan)', r.status === 200 && again.status === 200 && r.data.message === again.data.message, r.data);
+  const row = async () => (await call('GET', '/api/admin/newsletter', { cookie: admin })).data.find((s) => s.email === reader);
+  const first = await row();
+  check('newsletter: belum aktif sebelum konfirmasi, token tidak tampil', first && !first.confirmed_at && !JSON.stringify(first).toLowerCase().includes('token'), first);
+  check('newsletter: tautan palsu ditolak', (await post('/api/newsletter/konfirmasi', { token: 'x'.repeat(48) })).status === 404 && (await post('/api/newsletter/konfirmasi', { token: '' })).status === 404 && (await post('/api/newsletter/berhenti', { token: '' })).status === 400);
+  if (!st.data.configured) {
+    r = await post('/api/admin/newsletter/uji', { email: reader }, admin);
+    check('newsletter: tanpa SMTP, email uji menjelaskan yang kurang', r.status === 400 && r.data.error.includes('SMTP_HOST'), r.data);
+  } else {
+    const inbox = async (to, n) => {
+      let list = [];
+      for (let i = 0; i < 60 && list.length < n; i++) {
+        list = await (await fetch(`http://localhost:2526/?to=${encodeURIComponent(to)}`)).json();
+        if (list.length < n) await new Promise((res) => setTimeout(res, 500));
+      }
+      return list;
+    };
+    let mails = await inbox(reader, 1);
+    const token = /konfirmasi\?token=([0-9a-f]{48})/.exec(mails[0]?.text || '')?.[1];
+    check('newsletter: email konfirmasi terkirim satu kali', mails.length === 1 && !!token && mails[0].html.includes(token), mails.map((m) => m.headers));
+    check('newsletter: konfirmasi', (await post('/api/newsletter/konfirmasi', { token })).status === 200 && !!(await row()).confirmed_at);
+    mails = await inbox(reader, 2);
+    const ed = mails[1];
+    check('newsletter: edisi pertama langsung terkirim berisi berita', !!ed && (ed.html.match(/\/berita\//g) || []).length >= 3 && ed.html.includes('berhenti?token=' + token), ed?.headers);
+    check('newsletter: tombol berhenti di aplikasi email', ed?.headers['list-unsubscribe']?.includes('/api/newsletter/berhenti?token=' + token) && ed.headers['list-unsubscribe-post'] === 'List-Unsubscribe=One-Click', ed?.headers);
+    check('newsletter: edisi tercatat', !!(await row()).last_edition);
+    // alamat yang ditolak tidak menahan pelanggan lain
+    const bad = `ditolak-${run}@contoh.id`, next = `berikut-${run}@contoh.id`;
+    await post('/api/newsletter', { email: bad });
+    await post('/api/newsletter', { email: next });
+    check('newsletter: alamat ditolak tidak menahan antrean', (await inbox(next, 1)).length === 1);
+    check('newsletter: email uji', (await post('/api/admin/newsletter/uji', { email: `uji-${run}@contoh.id` }, admin)).status === 200 && (await inbox(`uji-${run}@contoh.id`, 1)).length === 1);
+    r = await post('/api/admin/newsletter/uji', { email: bad }, admin);
+    check('newsletter: email uji yang gagal menampilkan alasannya', r.status === 502 && r.data.error.includes('User unknown'), r.data);
+    check('newsletter: membuka tautan berhenti (GET) tidak menghapus', (await call('GET', `/api/newsletter/berhenti?token=${token}`, { redirect: 'manual' })).status === 302 && !!(await row()));
+    r = await fetch(BASE + `/api/newsletter/berhenti?token=${token}`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'List-Unsubscribe=One-Click' });
+    check('newsletter: berhenti sekali klik menghapus alamat', r.status === 200 && !(await row()));
+    check('newsletter: berhenti dua kali tetap berhasil', (await post('/api/newsletter/berhenti', { token })).status === 200);
+    check('newsletter: tidak ada kiriman ganda', (await inbox(reader, 2)).length === 2);
+  }
+}
+
 // ---------- CORS ----------
 r = await call('OPTIONS', '/api/news', { headers: { Origin: 'http://localhost:4321', 'Access-Control-Request-Method': 'PUT' } });
 check('CORS frontend diizinkan', r.headers.get('access-control-allow-origin') === 'http://localhost:4321' && r.headers.get('access-control-allow-credentials') === 'true');

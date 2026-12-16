@@ -1,0 +1,83 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import Navbar from "../../components/Navbar.astro";
+import Footer from "../../components/Footer.astro";
+
+// Tujuan tautan di email newsletter: /newsletter/konfirmasi?token=… dan /newsletter/berhenti?token=…
+// Perubahan baru terjadi lewat POST dari browser: pemindai tautan milik penyedia email hanya membuka
+// halamannya (GET), jadi tidak ikut mengonfirmasi atau menghentikan langganan.
+const TEXT = {
+  konfirmasi: {
+    title: "Konfirmasi langganan",
+    intro: "Mengaktifkan langganan newsletter Anda…",
+    button: "Aktifkan langganan",
+    doneTitle: "Langganan aktif",
+    done: "Edisi pertama sedang dikirim ke inbox Anda. Berikutnya, ringkasan berita datang setiap pagi.",
+  },
+  berhenti: {
+    title: "Berhenti berlangganan",
+    intro: "Anda tidak akan menerima newsletter lagi dan alamat email Anda dihapus dari daftar kami.",
+    button: "Ya, berhenti berlangganan",
+    doneTitle: "Anda sudah berhenti berlangganan",
+    done: "Alamat email Anda sudah dihapus. Anda bisa mendaftar lagi kapan saja dari beranda.",
+  },
+};
+const aksi = Astro.params.aksi as keyof typeof TEXT;
+const t = Object.hasOwn(TEXT, aksi) ? TEXT[aksi] : null;
+if (!t) return Astro.rewrite("/404");
+Astro.response.headers.set("Referrer-Policy", "no-referrer"); // token tidak ikut terkirim ke situs lain
+---
+
+<Layout noindex title={`${t.title} — EduTechID.com`} description={t.intro}>
+  <Navbar />
+  <main class="container nl-page">
+    <div class="nl-box" id="nl" data-aksi={aksi} data-done-title={t.doneTitle} data-done={t.done}>
+      <h1 id="nl-title">{t.title}</h1>
+      <p id="nl-text" role="status">{t.intro}</p>
+      <button type="button" id="nl-button">{t.button}</button>
+      <a href="/" id="nl-home" hidden>Ke beranda</a>
+    </div>
+  </main>
+  <Footer />
+</Layout>
+
+<script>
+  import { el, errorText, sendJSON } from '../../lib/client';
+
+  const box = el('nl') as HTMLElement;
+  const button = el('nl-button') as HTMLButtonElement;
+  const token = new URLSearchParams(location.search).get('token') || '';
+  const finish = (title: string, text: string) => {
+    el('nl-title').textContent = title;
+    el('nl-text').textContent = text;
+    button.hidden = true;
+    el('nl-home').hidden = false;
+  };
+
+  async function run() {
+    button.disabled = true;
+    try {
+      const res = await sendJSON(`/newsletter/${box.dataset.aksi}`, 'POST', { token });
+      if (res.ok) finish(box.dataset.doneTitle!, box.dataset.done!);
+      else if (res.status < 429) finish('Tautan tidak berlaku', await errorText(res, 'Tautan ini tidak berlaku lagi.'));
+      else throw new Error();
+    } catch {
+      el('nl-text').textContent = 'Server tidak dapat dihubungi. Silakan coba lagi.';
+      button.disabled = false;
+    }
+  }
+  button.addEventListener('click', run);
+  if (!token) finish('Tautan tidak lengkap', 'Buka tautan langsung dari email yang kami kirim.');
+  else if (box.dataset.aksi === 'konfirmasi') run();
+</script>
+
+<style>
+  .nl-page { padding: var(--space-12) 0; }
+  .nl-box { max-width: 520px; }
+  h1 { font-size: clamp(1.5rem, 4vw, 2rem); font-weight: 800; line-height: 1.25; color: var(--color-text-primary); margin-bottom: var(--space-3); }
+  p { color: var(--color-text-secondary); line-height: 1.7; margin-bottom: var(--space-5); }
+  button, a { display: inline-block; padding: 12px 22px; border: 0; border-radius: 8px; background: #1d4f91; color: #fff; font: inherit; font-weight: 700; cursor: pointer; text-decoration: none; }
+  button:hover, a:hover { background: #17407a; }
+  button:disabled { opacity: 0.6; cursor: default; }
+  [hidden] { display: none; }
+</style>

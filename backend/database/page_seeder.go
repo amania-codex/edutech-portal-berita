@@ -14,6 +14,8 @@ import (
 const privacySeedKey = "seed_privacy_page"
 
 func seedPrivacyPage() {
+	// Halaman yang sudah ada: hanya kalimat newsletter lama yang diganti, suntingan admin tetap utuh
+	DB.Exec("UPDATE pages SET content = REPLACE(content, ?, ?) WHERE slug = 'kebijakan-privasi'", oldNewsletterText, newNewsletterText)
 	var flag models.Setting
 	if err := DB.Where("`key` = ?", privacySeedKey).First(&flag).Error; err == nil {
 		return
@@ -31,6 +33,9 @@ func seedPrivacyPage() {
 	}
 	DB.Save(&models.Setting{Key: privacySeedKey, Value: "1"})
 }
+
+const oldNewsletterText = "Bila berlangganan newsletter, kami hanya menyimpan alamat email Anda dan waktu berlangganan, khusus untuk mengirimkan newsletter."
+const newNewsletterText = "Bila berlangganan newsletter, kami menyimpan alamat email Anda, waktu berlangganan, dan tanggal kiriman terakhir, khusus untuk mengirimkan newsletter. Newsletter baru dikirim setelah Anda menekan tautan konfirmasi di email, dan pengirimannya memakai penyedia layanan email. Setiap email memuat tautan berhenti berlangganan; begitu ditekan, alamat Anda dihapus. Alamat yang tidak pernah dikonfirmasi dihapus setelah 30 hari."
 
 const privacyContent = `Halaman ini menjelaskan data apa saja yang dikumpulkan EduTech News Portal, untuk apa data itu dipakai, dan pilihan yang Anda miliki. Kami berusaha mengumpulkan sesedikit mungkin data dan tidak menjual data pembaca kepada siapa pun.
 
@@ -54,7 +59,7 @@ Pembaca yang masuk memiliki riwayat baca dan berita simpanan di akunnya, yang da
 Komentar ditampilkan bersama nama akun Anda. Sistem menilai nada komentar secara otomatis (positif, netral, atau negatif) dan menandai komentar yang perlu ditinjau untuk membantu moderasi. Redaksi dapat menghapus komentar yang melanggar aturan.
 
 ## Newsletter
-Bila berlangganan newsletter, kami hanya menyimpan alamat email Anda dan waktu berlangganan, khusus untuk mengirimkan newsletter.
+` + newNewsletterText + `
 
 ## Pendaftaran event
 Pendaftaran event menyimpan nama, email, nomor telepon, dan bukti pembayaran (untuk event berbayar). Data ini hanya dipakai panitia untuk mengelola peserta dan memverifikasi pembayaran.

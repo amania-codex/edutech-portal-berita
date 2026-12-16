@@ -62,7 +62,12 @@ jobs:
           GOOGLE_AUTH_URL: http://localhost:3999/auth
           GOOGLE_TOKEN_URL: http://localhost:3999/token
           GOOGLE_USERINFO_URL: http://localhost:3999/userinfo
+          SMTP_HOST: localhost
+          SMTP_PORT: "2525"
+          SMTP_USER: redaksi@contoh.id
+          SMTP_PASSWORD: sandi-uji
         run: |
+          node tools/fake-smtp.mjs > /tmp/fake-smtp.log 2>&1 &
           node tools/fake-google.mjs > /tmp/fake-google.log 2>&1 &
           /tmp/server > /tmp/server.log 2>&1 &
           for i in $(seq 1 60); do curl -sf http://localhost:3000/api/categories > /dev/null && exit 0; sleep 1; done
