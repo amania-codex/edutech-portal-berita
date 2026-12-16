@@ -133,6 +133,13 @@ func Setup(app *fiber.App) {
 	api.Delete("/admin/users/:id<int>", middleware.Protected(), middleware.AdminOnly(), handlers.DeleteUser)
 	api.Get("/admin/activity", middleware.Protected(), middleware.StaffOnly(), handlers.GetActivity)
 
+	// Kontributor berita kampus: pendaftaran, status sendiri, peringkat bulanan, keputusan admin
+	api.Post("/contributors/apply", limiter.New(limiter.Config{Max: 20, Expiration: 1 * time.Minute}), middleware.Protected(), handlers.ApplyContributor)
+	api.Get("/contributors/me", middleware.Protected(), handlers.GetMyContributor)
+	api.Get("/contributors/top", handlers.GetTopContributors)
+	api.Get("/admin/contributors", middleware.Protected(), middleware.AdminOnly(), handlers.GetContributorApplications)
+	api.Put("/admin/contributors/:id<int>", middleware.Protected(), middleware.AdminOnly(), handlers.ReviewContributor)
+
 	// Video YouTube (kolom video/podcast)
 	api.Get("/videos", handlers.GetVideos)
 	api.Get("/admin/videos", middleware.Protected(), middleware.EditorOnly(), handlers.GetAdminVideos)

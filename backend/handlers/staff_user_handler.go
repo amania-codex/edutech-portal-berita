@@ -222,7 +222,7 @@ func UpdateUser(c *fiber.Ctx) error {
 
 // DeleteUser — DELETE /api/admin/users/:id (Admin): hapus akun permanen.
 // Berita tulisannya tetap ada (nama penulis tersimpan di berita), komentar tetap tampil,
-// pendaftaran event tetap tercatat. Bookmark, riwayat baca, notifikasi, dan suka komentarnya ikut dihapus.
+// pendaftaran event tetap tercatat. Bookmark, riwayat baca, notifikasi, suka komentar, dan pendaftaran kontributornya ikut dihapus.
 // Email yang sama bisa dipakai mendaftar lagi.
 func DeleteUser(c *fiber.Ctx) error {
 	me := currentClaims(c)
@@ -241,7 +241,7 @@ func DeleteUser(c *fiber.Ctx) error {
 		}
 	}
 	err := database.DB.Transaction(func(tx *gorm.DB) error {
-		for _, m := range []interface{}{&models.Bookmark{}, &models.ReadingHistory{}, &models.Notification{}, &models.CommentLike{}} {
+		for _, m := range []interface{}{&models.Bookmark{}, &models.ReadingHistory{}, &models.Notification{}, &models.CommentLike{}, &models.ContributorApplication{}} {
 			if err := tx.Unscoped().Where("user_id = ?", user.ID).Delete(m).Error; err != nil {
 				return err
 			}

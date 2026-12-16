@@ -8,7 +8,7 @@ export interface Banner {
   id: number;
   title: string;
   imageUrl: string;
-  /** gambar khusus HP (banner header) */
+  /** gambar khusus HP (header, isi berita, tengah) */
   imageMobileUrl: string;
   targetUrl: string;
   placement: 'header' | 'tengah' | 'kiri' | 'kanan' | 'carousel' | 'konten';
@@ -81,7 +81,13 @@ export const SOCIAL_LINKS: Array<{ key: string; label: string; icon: string }> =
 /** Tautan poster: alamat luar dibuka di tab baru. */
 export function bannerLink(b: Banner) {
   const external = /^https?:\/\//i.test(b.targetUrl);
-  return { href: b.targetUrl || undefined, target: external ? '_blank' : undefined, rel: external ? 'noopener sponsored' : undefined };
+  return {
+    href: b.targetUrl || undefined,
+    target: external ? '_blank' : undefined,
+    rel: external ? 'noopener sponsored' : undefined,
+    /** menuju halaman situs sendiri: bukan iklan */
+    own: b.targetUrl.startsWith('/'),
+  };
 }
 
 const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -93,7 +99,7 @@ export function contentAdHtml(b: Banner): string {
   const body = link.href
     ? `<a href="${escapeHtml(link.href)}"${link.target ? ` target="${link.target}" rel="${link.rel}"` : ''} title="${escapeHtml(b.title)}" data-banner="${b.id}">${img}</a>`
     : `<span data-banner="${b.id}">${img}</span>`;
-  return `<aside class="content-ad"><span class="content-ad-label">Iklan</span>${body}</aside>`;
+  return `<aside class="content-ad">${link.own ? '' : '<span class="content-ad-label">Iklan</span>'}${body}</aside>`;
 }
 
 /**

@@ -51,6 +51,10 @@ Windows dengan Smart App Control aktif memblokir program Go buatan sendiri. Jala
 
 Jangan jalankan `backend/server_backend`: itu binary lama yang punya celah keamanan.
 
+## Kontributor kampus
+
+Pembaca mendaftar di `/kontributor`. Admin memutuskan di Dashboard → Kontributor. Setelah disetujui, akun itu langsung bisa menulis, dan tulisannya menunggu persetujuan editor atau admin. Peringkat bulanan menghitung berita kontributor yang terbit pada bulan itu (WIB). Pengumuman sayembara diisi di halaman dashboard yang sama. Spanduknya dipasang dengan `node backend/tools/pasang-iklan.mjs deploy/iklan/kontributor`.
+
 ## Perkakas (`backend/tools/`)
 
 | File | Guna |

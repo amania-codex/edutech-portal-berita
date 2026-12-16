@@ -93,6 +93,10 @@ import '../styles/dashboard.css';
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
             Akun Redaksi
           </a>
+          <a href="/dashboard/contributors" data-roles="admin" hidden class={`sidebar-link ${activeMenu === 'contributors' ? 'active' : ''}`}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="6"/><path d="m15.5 12.9 1.5 8.6-5-3-5 3 1.5-8.6"/></svg>
+            Kontributor
+          </a>
           <a href="/dashboard/activity" class={`sidebar-link ${activeMenu === 'activity' ? 'active' : ''}`}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
             Riwayat Aktivitas

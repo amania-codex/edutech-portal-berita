@@ -1,0 +1,296 @@
+---
+import DashboardLayout from '../../layouts/DashboardLayout.astro';
+import '../../styles/admin.css';
+---
+
+<DashboardLayout title="Kontributor" activeMenu="contributors">
+  <div class="adm">
+    <div class="head">
+      <div>
+        <h2 class="page-title">Kontributor</h2>
+        <p class="page-subtitle">Pendaftar dari halaman Jadi Kontributor. Setelah disetujui, akunnya langsung bisa menulis. Tulisannya tetap menunggu persetujuan Anda sebelum terbit.</p>
+      </div>
+      <a class="btn btn-outline" href="/kontributor" target="_blank" rel="noopener">Lihat halaman pendaftaran</a>
+    </div>
+
+    <div class="filters" id="tabs" role="group" aria-label="Saring status">
+      <button type="button" class="tab" data-status="baru">Menunggu <b data-count="baru">0</b></button>
+      <button type="button" class="tab" data-status="disetujui">Disetujui <b data-count="disetujui">0</b></button>
+      <button type="button" class="tab" data-status="ditolak">Ditolak <b data-count="ditolak">0</b></button>
+      <input class="input search" type="search" id="search" placeholder="Cari nama, kampus, email, atau nomor" aria-label="Cari pendaftar" />
+    </div>
+
+    <div class="card" id="list" aria-live="polite"><p class="empty">Memuat pendaftar...</p></div>
+    <div class="pager" id="pager" hidden>
+      <button type="button" class="btn btn-outline btn-sm" id="prev">Sebelumnya</button>
+      <span class="muted" id="page-label"></span>
+      <button type="button" class="btn btn-outline btn-sm" id="next">Berikutnya</button>
+    </div>
+
+    <div class="two">
+      <section class="card card-pad">
+        <div class="head">
+          <h3 class="card-title">Kontributor teraktif</h3>
+          <select class="input month" id="month" aria-label="Pilih bulan"></select>
+        </div>
+        <p class="hint">Berita yang terbit pada bulan itu. Bila jumlahnya sama, yang paling banyak dibaca di atas.</p>
+        <ol class="ranks" id="ranks"></ol>
+      </section>
+
+      <form class="card card-pad" id="contest-form">
+        <h3 class="card-title">Pengumuman sayembara</h3>
+        <p class="hint">Tampil di atas peringkat pada halaman pendaftaran. Kosongkan bila tidak ada sayembara.</p>
+        <div class="field contest">
+          <textarea class="input" id="contest" rows="5" maxlength="500" aria-label="Pengumuman sayembara" placeholder="Sayembara Januari: kontributor dengan berita terbit terbanyak mendapat hadiah. Pemenang diumumkan 1 Februari."></textarea>
+        </div>
+        <div class="modal-actions">
+          <span class="saved" id="contest-ok" role="status"></span>
+          <button type="submit" class="btn btn-primary" id="contest-save">Simpan pengumuman</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="modal-overlay" id="reject-modal">
+      <form class="modal-content" id="reject-form" role="dialog" aria-modal="true" aria-labelledby="reject-title">
+        <div class="modal-header">
+          <h3 class="modal-title" id="reject-title">Tolak pendaftaran</h3>
+          <button type="button" class="modal-close" id="reject-x" aria-label="Tutup">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="field">
+            <label class="lbl" for="reject-note">Alasan untuk <span id="reject-name"></span></label>
+            <textarea class="input" id="reject-note" rows="4" maxlength="500" placeholder="Nama kampus belum lengkap. Tulis nama resminya, lalu daftar lagi."></textarea>
+            <p class="hint">Dibaca pendaftar. Ia boleh memperbaiki isian dan mendaftar lagi.</p>
+          </div>
+          <div class="modal-actions">
+            <button type="button" class="btn btn-outline" id="reject-cancel">Batal</button>
+            <button type="submit" class="btn btn-danger" id="reject-send">Tolak pendaftaran</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+</DashboardLayout>
+
+<script>
+  import { el, errorText, formatDate, getJSON, relativeTime, safeHref, sendJSON } from '../../lib/client';
+
+  const KIND: Record<string, string> = { humas: 'Humas Kampus', dosen: 'Dosen', mahasiswa: 'Mahasiswa', media: 'Media Kampus' };
+  const ROLE: Record<string, string> = { user: 'Pembaca', kontributor: 'Kontributor', penulis: 'Penulis', editor: 'Editor', admin: 'Admin' };
+  const EMPTY: Record<string, string> = {
+    baru: 'Tidak ada pendaftar yang menunggu.',
+    disetujui: 'Belum ada pendaftar yang disetujui.',
+    ditolak: 'Tidak ada pendaftar yang ditolak.',
+  };
+  let status = new URLSearchParams(location.search).get('status') || 'baru';
+  if (!EMPTY[status]) status = 'baru';
+  let page = 1;
+  let target: any = null;
+
+  function node(tag: string, cls = '', text = '') {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text) n.textContent = text;
+    return n;
+  }
+  function link(href: string, text: string, cls = '') {
+    const a = node('a', cls, text) as HTMLAnchorElement;
+    a.href = href; a.target = '_blank'; a.rel = 'noopener';
+    return a;
+  }
+
+  /** Sapaan WhatsApp yang sudah jadi, sesuai keputusan */
+  function waLink(r: any) {
+    const text = {
+      baru: `Halo ${r.name}, kami dari redaksi EduTechID.com. Terima kasih sudah mendaftar sebagai kontributor untuk ${r.campus}.`,
+      disetujui: `Halo ${r.name}, pendaftaran Anda sebagai Kontributor EduTechID.com untuk ${r.campus} sudah disetujui.\n\nMasuk dengan akun yang sama, lalu tulis berita pertama Anda di sini:\n${location.origin}/dashboard/news/create`,
+      ditolak: `Halo ${r.name}, pendaftaran kontributor Anda belum bisa kami terima. ${r.note || ''}\n\nSilakan perbaiki dan daftar lagi di ${location.origin}/kontributor`,
+    }[r.status as string] || '';
+    return `https://wa.me/${r.phone}?text=${encodeURIComponent(text)}`;
+  }
+
+  async function decide(r: any, body: { status: string; note?: string }) {
+    const res = await sendJSON(`/admin/contributors/${r.id}`, 'PUT', body).catch(() => null);
+    if (!res?.ok) window.showErrorModal(res ? await errorText(res, 'Keputusan belum tersimpan.') : 'Server tidak dapat dihubungi.');
+    load();
+    return !!res?.ok;
+  }
+
+  function card(r: any) {
+    const item = node('article', 'item');
+    item.dataset.email = r.email;
+    const main = node('div', 'item-main');
+    main.append(node('h3', '', r.name), node('p', 'campus', [KIND[r.kind] || r.kind, r.unit, r.campus].filter(Boolean).join(', ')));
+    if (r.reason) main.append(node('p', 'reason', r.reason));
+    const meta = node('p', 'muted meta');
+    meta.append(node('span', '', r.email), node('span', '', `+${r.phone}`));
+    if (r.sampleUrl) meta.append(link(safeHref(r.sampleUrl), 'Contoh tulisan'));
+    meta.append(node('span', '', `Mendaftar ${relativeTime(r.appliedAt).replace(/^[BK]/, (c) => c.toLowerCase())}`));
+    main.append(meta);
+    if (r.status !== 'baru') {
+      const by = `${r.status === 'disetujui' ? 'Disetujui' : 'Ditolak'} ${formatDate(r.reviewedAt)}${r.reviewerName ? ` oleh ${r.reviewerName}` : ''}`;
+      const now = r.status === 'disetujui' ? `. Peran sekarang: ${ROLE[r.role] || r.role}${r.suspended ? ' (nonaktif)' : ''}, ${r.articleCount} berita terbit` : '';
+      main.append(node('p', 'muted', by + now));
+      if (r.note) main.append(node('p', 'note', r.note));
+    }
+    const act = node('div', 'item-act');
+    act.append(link(waLink(r), 'WhatsApp', 'btn btn-outline wa'));
+    if (r.status !== 'disetujui') {
+      const ok = node('button', 'btn btn-success approve', 'Setujui') as HTMLButtonElement;
+      ok.type = 'button';
+      ok.addEventListener('click', async () => {
+        if (!(await window.askConfirm({
+          title: 'Setujui pendaftaran?', message: `${r.name} dari ${r.campus} langsung bisa menulis berita. Tulisannya tetap menunggu persetujuan sebelum terbit.`,
+          confirmText: 'Setujui', danger: false,
+        }))) return;
+        ok.disabled = true;
+        decide(r, { status: 'disetujui' });
+      });
+      act.append(ok);
+    }
+    if (r.status === 'baru') {
+      const no = node('button', 'btn btn-danger reject', 'Tolak') as HTMLButtonElement;
+      no.type = 'button';
+      no.addEventListener('click', () => {
+        target = r;
+        el('reject-name').textContent = r.name;
+        el('reject-note').value = '';
+        el('reject-modal').classList.add('active');
+        el('reject-note').focus();
+      });
+      act.append(no);
+    }
+    item.append(main, act);
+    return item;
+  }
+
+  let request = 0;
+  async function load() {
+    const mine = ++request;
+    document.querySelectorAll<HTMLElement>('.tab').forEach((t) => t.setAttribute('aria-pressed', String(t.dataset.status === status)));
+    const q = new URLSearchParams({ status, page: String(page) });
+    const search = el('search').value.trim();
+    if (search) q.set('q', search);
+    try {
+      const r = await getJSON(`/admin/contributors?${q}`);
+      if (mine !== request) return; // jawaban untuk saringan sebelumnya
+      for (const [k, n] of Object.entries(r.counts)) {
+        const c = document.querySelector(`[data-count="${k}"]`);
+        if (c) c.textContent = String(n);
+      }
+      if (!r.data.length && page > 1) { page--; return load(); }
+      el('list').replaceChildren(...(r.data.length ? r.data.map(card) : [node('p', 'empty', search ? 'Tidak ada yang cocok dengan pencarian.' : EMPTY[status])]));
+      el('pager').hidden = r.pages < 2;
+      el('page-label').textContent = `Halaman ${r.page} dari ${r.pages}`;
+      el('prev').disabled = r.page <= 1;
+      el('next').disabled = r.page >= r.pages;
+    } catch {
+      if (mine === request) el('list').replaceChildren(node('p', 'empty', 'Gagal memuat pendaftar. Muat ulang halaman.'));
+    }
+  }
+
+  el('tabs').addEventListener('click', (e: Event) => {
+    const t = (e.target as HTMLElement).closest<HTMLElement>('.tab');
+    if (t) { status = t.dataset.status!; page = 1; load(); }
+  });
+  let wait: ReturnType<typeof setTimeout>;
+  el('search').addEventListener('input', () => { clearTimeout(wait); wait = setTimeout(() => { page = 1; load(); }, 300); });
+  el('prev').addEventListener('click', () => { page--; load(); });
+  el('next').addEventListener('click', () => { page++; load(); });
+
+  // ---------- tolak ----------
+  const closeReject = () => el('reject-modal').classList.remove('active');
+  el('reject-x').addEventListener('click', closeReject);
+  el('reject-cancel').addEventListener('click', closeReject);
+  el('reject-modal').addEventListener('click', (e: Event) => { if (e.target === el('reject-modal')) closeReject(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeReject(); });
+  el('reject-form').addEventListener('submit', async (e: Event) => {
+    e.preventDefault();
+    const note = el('reject-note').value.trim();
+    if (note.length < 3) return window.showErrorModal('Tulis alasan singkat supaya pendaftar tahu apa yang perlu diperbaiki.');
+    el('reject-send').disabled = true;
+    if (await decide(target, { status: 'ditolak', note })) closeReject();
+    el('reject-send').disabled = false;
+  });
+
+  // ---------- peringkat ----------
+  const base = new Date(Date.now() + 7 * 3600_000);
+  for (let i = 0; i < 12; i++) {
+    const d = new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth() - i, 1));
+    el('month').add(new Option(d.toLocaleDateString('id-ID', { month: 'long', year: 'numeric', timeZone: 'UTC' }), d.toISOString().slice(0, 7)));
+  }
+  async function loadRanks() {
+    try {
+      const r = await getJSON(`/contributors/top?limit=20&bulan=${el('month').value}`);
+      el('ranks').replaceChildren(...(r.data.length ? r.data.map((x: any) => {
+        const li = node('li');
+        const who = node('span', 'who');
+        who.append(node('b', '', x.name), node('span', 'muted', x.campus || '-'));
+        const got = node('span', 'got');
+        got.append(node('b', '', `${x.articles} berita`), node('span', 'muted', `${Number(x.views).toLocaleString('id-ID')} kali dibaca`));
+        li.append(node('b', 'pos', String(x.rank)), who, got);
+        return li;
+      }) : [node('li', 'muted none', 'Belum ada berita kontributor yang terbit pada bulan ini.')]));
+    } catch {
+      el('ranks').replaceChildren(node('li', 'muted none', 'Gagal memuat peringkat.'));
+    }
+  }
+  el('month').addEventListener('change', loadRanks);
+
+  // ---------- sayembara ----------
+  getJSON('/settings').then((s) => { el('contest').value = s.contributor_contest || ''; }).catch(() => {});
+  el('contest-form').addEventListener('submit', async (e: Event) => {
+    e.preventDefault();
+    el('contest-save').disabled = true;
+    const res = await sendJSON('/admin/settings', 'PUT', { contributor_contest: el('contest').value.trim() }).catch(() => null);
+    el('contest-save').disabled = false;
+    if (!res?.ok) return window.showErrorModal(res ? await errorText(res, 'Pengumuman belum tersimpan.') : 'Server tidak dapat dihubungi.');
+    el('contest-ok').textContent = 'Tersimpan';
+    setTimeout(() => { el('contest-ok').textContent = ''; }, 3000);
+  });
+
+  load();
+  loadRanks();
+</script>
+
+<!-- Isi daftar dibuat skrip, jadi gayanya global di bawah .adm -->
+<style is:global>
+  .adm .tab { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px; border: 1px solid var(--color-border-light); border-radius: 8px; background: var(--color-bg-card); color: var(--color-text-secondary); font: 500 13.5px var(--font-sans); cursor: pointer; }
+  .adm .tab b { font-weight: 600; }
+  .adm .tab[aria-pressed="true"] { border-color: var(--color-text-primary); color: var(--color-text-primary); font-weight: 600; }
+  .adm .search { flex: 1 1 240px; max-width: 360px; margin-left: auto; }
+  .adm .item { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; padding: 18px 22px; }
+  .adm .item + .item { border-top: 1px solid var(--color-border); }
+  .adm .item-main { min-width: 0; overflow-wrap: anywhere; }
+  .adm .item h3 { margin: 0; font-size: 15px; font-weight: 600; color: var(--color-text-primary); }
+  .adm .item p { margin: 6px 0 0; }
+  .adm .item .campus { margin-top: 2px; font-size: 13.5px; color: var(--color-text-secondary); }
+  .adm .item .reason { max-width: 68ch; font-size: 13.5px; line-height: 1.6; color: var(--color-text-primary); white-space: pre-line; }
+  .adm .item .meta { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+  .adm .item .meta a { color: var(--color-accent); font-weight: 500; }
+  .adm .item .note { padding: 9px 12px; border-radius: 8px; background: var(--d-danger-bg); color: var(--d-danger); font-size: 13px; white-space: pre-line; }
+  .adm .item-act { display: flex; flex: none; gap: 8px; }
+  .adm .pager { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 16px; }
+  .adm .two { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+  .adm .two .head { align-items: center; }
+  .adm .month { width: auto; }
+  .adm .contest { margin-top: 14px; }
+  .adm .saved { margin-right: auto; align-self: center; font-size: 13px; color: var(--d-success); }
+  .adm .ranks { margin: 14px 0 0; padding: 0; list-style: none; }
+  .adm .ranks li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 0; font-size: 13.5px; color: var(--color-text-primary); }
+  .adm .ranks li + li { border-top: 1px solid var(--color-border); }
+  .adm .ranks .pos { text-align: center; }
+  .adm .ranks .none { display: block; }
+  .adm .two .hint { margin-top: 8px; }
+  .adm .ranks .who, .adm .ranks .got { display: grid; min-width: 0; overflow-wrap: anywhere; }
+  .adm .ranks .got { text-align: right; white-space: nowrap; }
+  @media (max-width: 900px) { .adm .two { grid-template-columns: minmax(0, 1fr); gap: 0; } }
+  @media (max-width: 720px) {
+    .adm .tab { flex: 1 1 auto; justify-content: center; height: 42px; padding: 0 8px; }
+    .adm .search { flex-basis: 100%; max-width: none; font-size: 16px; }
+    .adm .item { flex-direction: column; gap: 14px; padding: 16px; }
+    .adm .item-act { width: 100%; }
+    .adm .item-act .btn { flex: 1 1 0; height: 44px; }
+    .adm #contest, .adm #reject-note, .adm .month { font-size: 16px; }
+  }
+</style>

@@ -29,6 +29,7 @@ const isCategory = (slug: string) =>
     <span id="todayDate">{todayStr}</span>
     <div class="top-links">
       {topPages.map((p) => <a href={`/halaman/${p.slug}`}>{p.title}</a>)}
+      <a href="/kontributor">Jadi Kontributor</a>
       <a href="/#newsletter">Newsletter</a>
       {socials.map((s) => (
         <a class="social-dot" href={settings[s.key]} title={s.label} aria-label={s.label} target="_blank" rel="noopener">{s.icon}</a>

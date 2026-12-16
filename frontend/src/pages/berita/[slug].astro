@@ -894,6 +894,7 @@ const shortDate = (d: string) =>
   import { API_BASE } from "../../lib/config";
   import { getSessionUser } from "../../lib/session";
   import { readHistory, rememberRead, trackReading } from "../../lib/reader";
+  import { setupShare } from "../../lib/share";
 
   // "Baca selanjutnya": lewati berita yang sudah pernah dibaca di perangkat ini
   const nextBox = document.getElementById("next-read");
@@ -917,73 +918,7 @@ const shortDate = (d: string) =>
     } catch {}
   }
 
-  // Bagikan: tautan WhatsApp/Facebook/X sudah jadi dari server; di sini salin tautan & kirim foto
-  const flash = (btn: HTMLElement, text: string, done = true) => {
-    const label = btn.querySelector("span");
-    btn.dataset.label ??= label?.textContent || "";
-    btn.classList.toggle("copied", done);
-    if (label) label.textContent = text;
-    window.clearTimeout(Number(btn.dataset.timer));
-    btn.dataset.timer = String(window.setTimeout(() => {
-      btn.classList.remove("copied");
-      if (label) label.textContent = btn.dataset.label || "";
-    }, 2500));
-  };
-  const copyText = async (text: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      return true;
-    } catch {
-      // browser dalam aplikasi (mis. dibuka dari Instagram) sering menolak cara di atas
-      const box = document.createElement("textarea");
-      box.value = text;
-      box.style.cssText = "position:fixed;opacity:0";
-      document.body.append(box);
-      box.select();
-      const ok = document.execCommand("copy");
-      box.remove();
-      return ok;
-    }
-  };
-  document.querySelectorAll<HTMLButtonElement>('button[data-share="copy"]').forEach((btn) => {
-    btn.addEventListener("click", async () => {
-      const ok = await copyText(btn.dataset.url || location.href);
-      flash(btn, ok ? "Tautan tersalin" : "Gagal menyalin", ok);
-    });
-  });
-
-  // "Kirim foto + teks": membuka menu bagikan HP dengan fotonya langsung terlampir.
-  // Hanya tampil di HP yang browsernya bisa mengirim berkas.
-  const photoBtn = document.getElementById("share-photo") as HTMLButtonElement | null;
-  if (photoBtn && matchMedia("(pointer: coarse)").matches) {
-    const name = photoBtn.dataset.name || "berita.jpg";
-    let file: Promise<File> | null = null;
-    const load = () => (file ??= fetch(photoBtn.dataset.src!).then(async (res) => {
-      if (!res.ok) throw new Error(String(res.status));
-      const blob = await res.blob();
-      return new File([blob], blob.type === "image/png" ? name.replace(/jpg$/, "png") : name, { type: blob.type });
-    }).catch((err) => { file = null; throw err; }));
-    if (navigator.canShare?.({ files: [new File(["x"], name, { type: "image/jpeg" })] })) {
-      photoBtn.hidden = false;
-      // foto disiapkan saat tombolnya mulai terlihat, supaya menu langsung terbuka ketika diketuk
-      new IntersectionObserver((entries, io) => {
-        if (!entries.some((e) => e.isIntersecting)) return;
-        io.disconnect();
-        load().catch(() => {});
-      }).observe(photoBtn);
-      photoBtn.addEventListener("click", async () => {
-        try {
-          const files = [await load()];
-          await navigator.share({ files, text: photoBtn.dataset.text });
-        } catch (err) {
-          const why = (err as Error).name;
-          if (why === "AbortError") return; // pembaca menutup menu bagikan
-          // izin membuka menu habis selagi foto diunduh: foto sudah siap, cukup ketuk lagi
-          flash(photoBtn, why === "NotAllowedError" ? "Foto siap, ketuk lagi" : "Foto gagal dimuat", false);
-        }
-      });
-    }
-  }
+  setupShare();
 
   const bmBtn = document.getElementById("bookmark-btn");
   const newsId = Number(bmBtn?.dataset.id);

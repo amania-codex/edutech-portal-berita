@@ -1,0 +1,8 @@
+{
+  "keterangan": "Undangan Kontributor Berita Kampus. Pasang dengan: node backend/tools/pasang-iklan.mjs deploy/iklan/kontributor",
+  "tautan": "/kontributor",
+  "iklan": [
+    { "judul": "Daftar jadi Kontributor Berita Kampus", "posisi": "tengah", "gambar": "kontributor-lebar.jpg", "gambarHP": "kontributor-lebar-hp.jpg" },
+    { "judul": "Undangan Kontributor Berita Kampus", "posisi": "kanan", "gambar": "kontributor-tegak.jpg" }
+  ]
+}

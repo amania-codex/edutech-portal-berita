@@ -17,6 +17,7 @@ export const GET: APIRoute = async ({ url }) => {
     ['/kategori/semua', 'hourly'],
     ...categories.map((c): [string, string] => [`/kategori/${c.slug}`, 'daily']),
     ...pages.map((p): [string, string] => [`/halaman/${p.slug}`, 'monthly']),
+    ['/kontributor', 'weekly'],
     ['/event', 'weekly'],
     ...events.filter((e: any) => e.slug).map((e: any): [string, string] => [`/event/${e.slug}`, 'weekly']),
     ...(videos.length ? [['/video', 'weekly'] as [string, string]] : []),

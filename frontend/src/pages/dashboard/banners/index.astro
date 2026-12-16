@@ -419,10 +419,13 @@ import DashboardLayout from '../../../layouts/DashboardLayout.astro';
     el('mobile-preview').src = url ? assetUrl(url) : '';
   }
 
+  // posisi yang lebarnya penuh: boleh punya gambar khusus HP
+  const WITH_MOBILE = ['header', 'konten', 'tengah'];
+
   function placementChanged() {
     const value = el('banner-placement').value;
     el('placement-hint').textContent = HINTS[value] || '';
-    el('mobile-group').hidden = value !== 'header' && value !== 'konten';
+    el('mobile-group').hidden = !WITH_MOBILE.includes(value);
   }
 
   /** Tanpa argumen: tambah poster baru. Dengan poster: ubah poster itu (mis. menambahkan tautan). */
@@ -592,7 +595,7 @@ import DashboardLayout from '../../../layouts/DashboardLayout.astro';
     }))) return el('banner-target-url').focus();
     const title = el('banner-title').value.trim();
     const placement = el('banner-placement').value;
-    const mobile = placement === 'header' || placement === 'konten' ? el('banner-image-mobile').value.trim() : '';
+    const mobile = WITH_MOBILE.includes(placement) ? el('banner-image-mobile').value.trim() : '';
     if (editingId) {
       busy('Menyimpan...');
       const res = await sendJSON(`/admin/banners/${editingId}`, 'PUT', {

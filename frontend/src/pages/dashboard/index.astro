@@ -21,6 +21,12 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
       <span class="ra-go">Tinjau →</span>
     </a>
 
+    <a class="review-alert admin-only" id="applicant-alert" href="/dashboard/contributors" hidden>
+      <span class="ra-dot"></span>
+      <span><b id="applicant-count">0</b> pendaftar kontributor menunggu keputusan Anda</span>
+      <span class="ra-go">Periksa →</span>
+    </a>
+
     <section class="stats-grid">
       <div class="stat-card">
         <p class="stat-label">Total berita</p>
@@ -240,6 +246,8 @@ import DashboardLayout from '../../layouts/DashboardLayout.astro';
     el('draft-news').textContent = num(news.draft);
     el('review-count').textContent = num(news.review || 0);
     el('review-alert').hidden = !news.review;
+    el('applicant-count').textContent = num(stats.applicants || 0);
+    el('applicant-alert').hidden = !stats.applicants;
     el('total-views').textContent = num(news.views);
     document.querySelectorAll<HTMLElement>('[data-n]').forEach((n) => { n.textContent = num(comments[n.dataset.n!]); });
     const pct = (n: number) => (comments.total ? Math.round((n / comments.total) * 100) : 0);

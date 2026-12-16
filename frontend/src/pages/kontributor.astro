@@ -1,0 +1,199 @@
+---
+// Halaman undangan & pendaftaran Kontributor Berita Kampus.
+// Alur: isi formulir → admin menyetujui di Dashboard → Kontributor → akun langsung bisa menulis.
+import Layout from '../layouts/Layout.astro';
+import Navbar from '../components/Navbar.astro';
+import Footer from '../components/Footer.astro';
+import Icon from '../components/Icon.astro';
+import { apiGet, assetUrl } from '../lib/news';
+import { getSettings, textToHtml } from '../lib/site';
+import { siteOrigin } from '../lib/seo';
+import '../styles/kontributor.css';
+
+interface Rank { rank: number; name: string; avatar: string; campus: string; articles: number; views: number }
+interface Board { month: string; label: string; total: number; data: Rank[] }
+
+const now = new Date(Date.now() + 7 * 3600_000); // WIB
+const lastMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1)).toISOString().slice(0, 7);
+const empty: Board = { month: '', label: 'bulan ini', total: 0, data: [] };
+const board = (path: string) => apiGet(path).then((b) => b as Board).catch(() => empty);
+const [settings, top, before] = await Promise.all([
+  getSettings(),
+  board('/contributors/top?limit=10'),
+  board(`/contributors/top?limit=1&bulan=${lastMonth}`),
+]);
+const contest = (settings.contributor_contest || '').trim();
+const champion = before.data[0];
+
+const pageUrl = `${siteOrigin(Astro.url)}/kontributor`;
+const description = 'Kirim berita, prestasi, riset, dan kegiatan kampus Anda. Terbuka untuk humas, dosen, mahasiswa, dan media kampus se-Indonesia. Gratis.';
+const waText = `*Undangan Kontributor Berita Kampus EduTechID.com*\n\n${description}\n\nDaftar di sini:\n${pageUrl}`;
+const num = (n: number) => n.toLocaleString('id-ID');
+
+const kinds = [
+  { value: 'mahasiswa', label: 'Mahasiswa' },
+  { value: 'dosen', label: 'Dosen' },
+  { value: 'humas', label: 'Humas Kampus' },
+  { value: 'media', label: 'Media Kampus' },
+];
+const benefits = [
+  ['Publikasi nasional', 'Berita kampus Anda terbit di media pendidikan dan teknologi.'],
+  ['Eksposur lebih luas', 'Dibaca akademisi, mahasiswa, dan masyarakat di luar kampus Anda.'],
+  ['Citra kampus', 'Prestasi dan riset kampus tercatat dan mudah dicari.'],
+  ['Nama Anda tercantum', 'Setiap berita terbit memakai nama Anda sebagai penulis.'],
+];
+const steps = [
+  ['Isi formulir', 'Data kampus, nomor WhatsApp, dan akun untuk menulis.'],
+  ['Tunggu persetujuan', 'Redaksi memeriksa, lalu mengabari lewat Kotak Masuk akun atau WhatsApp.'],
+  ['Tulis dan kirim', 'Tulis dari HP atau laptop. Redaksi memeriksa dulu sebelum berita terbit.'],
+];
+---
+
+<Layout
+  title="Jadi Kontributor Berita Kampus — EduTech News Portal"
+  shareTitle="Daftar jadi Kontributor Berita Kampus EduTechID.com"
+  description={description}
+  image="/gambar/kontributor-bagikan.jpg?v=1"
+  shareImage
+>
+  <Navbar />
+
+  <div class="ktr">
+    <header class="hero">
+      <div class="container hero-in">
+        <div>
+          <h1>Jadi wartawan untuk <span>kampus Anda</span></h1>
+          <p>Kabarkan kegiatan, prestasi, riset, dan inovasi kampus Anda di EduTechID.com. Terbuka untuk humas, dosen, mahasiswa, dan media kampus di seluruh Indonesia.</p>
+          <div class="hero-cta">
+            <a class="btn main" href="#daftar" id="hero-cta">Daftar jadi kontributor</a>
+            <a class="btn ghost" href="#peringkat"><Icon name="award" size={18} />Kontributor teraktif</a>
+          </div>
+        </div>
+        <img class="hero-poster" src="/gambar/kontributor-poster.webp?v=1" width="840" height="1050" alt="Poster undangan Kontributor Berita Kampus EduTechID.com" loading="lazy" />
+      </div>
+    </header>
+
+    <main class="container cols">
+      <div class="info">
+        <section>
+          <h2>Cara kerjanya</h2>
+          <ol class="steps">
+            {steps.map(([t, d]) => <li><b>{t}</b><span>{d}</span></li>)}
+          </ol>
+        </section>
+        <section>
+          <h2>Yang Anda dapatkan</h2>
+          <ul class="benefits">
+            {benefits.map(([t, d]) => <li><Icon name="check" size={18} /><span><b>{t}</b>{d}</span></li>)}
+          </ul>
+        </section>
+      </div>
+
+      <section class="panel" id="daftar" aria-label="Pendaftaran kontributor">
+        <!-- Sudah mendaftar / sudah bisa menulis: menggantikan formulir -->
+        <div id="status" class="status" tabindex="-1" hidden>
+          <span class="status-tag" id="status-tag"></span>
+          <h2 id="status-title"></h2>
+          <p id="status-text"></p>
+          <p class="status-note" id="status-note" hidden></p>
+          <div class="status-act" id="status-act"></div>
+        </div>
+
+        <form id="apply" novalidate>
+          <h2>Formulir pendaftaran</h2>
+          <p class="lead" id="form-lead">Gratis. Yang bertanda <i>*</i> wajib diisi.</p>
+
+          <fieldset class="kinds">
+            <legend>Anda mendaftar sebagai <i>*</i></legend>
+            {kinds.map((k) => (
+              <label><input type="radio" name="kind" value={k.value} /><span>{k.label}</span></label>
+            ))}
+          </fieldset>
+          <label class="f"><span>Nama kampus <i>*</i></span>
+            <input name="campus" maxlength="150" autocomplete="organization" placeholder="Universitas Jenderal Soedirman" />
+          </label>
+          <label class="f"><span>Jurusan atau unit</span>
+            <input name="unit" maxlength="150" placeholder="Teknik Informatika" />
+          </label>
+          <label class="f"><span>Nomor WhatsApp <i>*</i></span>
+            <input name="phone" type="tel" inputmode="tel" maxlength="25" autocomplete="tel" placeholder="0812 3456 7890" />
+            <small>Hanya dilihat admin redaksi, untuk menghubungi Anda.</small>
+          </label>
+          <label class="f"><span>Berita apa yang ingin Anda tulis?</span>
+            <textarea name="reason" rows="3" maxlength="1000" placeholder="Misalnya kegiatan himpunan, hasil riset dosen, atau prestasi lomba"></textarea>
+          </label>
+          <label class="f"><span>Tautan contoh tulisan</span>
+            <input name="sampleUrl" type="url" inputmode="url" maxlength="500" placeholder="https://" />
+          </label>
+
+          <div class="account" id="account-new">
+            <h3>Akun untuk menulis</h3>
+            <p class="have">Sudah punya akun, atau ingin memakai Google? <a id="login-link" href="/login?next=%2Fkontributor%23daftar">Masuk dulu</a>. Isian di atas tidak hilang.</p>
+            <label class="f"><span>Nama lengkap <i>*</i></span>
+              <input name="name" maxlength="100" autocomplete="name" placeholder="Nama yang tampil sebagai penulis" />
+            </label>
+            <label class="f"><span>Email <i>*</i></span>
+              <input name="email" type="email" inputmode="email" maxlength="150" autocomplete="email" placeholder="nama@email.com" />
+            </label>
+            <div class="f"><label class="cap" for="ktr-password">Buat password <i>*</i></label>
+              <span class="pw">
+                <input id="ktr-password" name="password" type="password" autocomplete="new-password" placeholder="Minimal 6 karakter" />
+                <button type="button" id="pw-eye" aria-label="Tampilkan password"><Icon name="eye" size={20} class="off" /><Icon name="eye-off" size={20} class="on" /></button>
+              </span>
+            </div>
+          </div>
+          <p class="as" id="account-me" hidden>Mendaftar sebagai <b id="me-name"></b> (<span id="me-email"></span>)</p>
+
+          <p class="err" id="form-error" role="alert" hidden></p>
+          <button type="submit" class="btn main wide" id="apply-btn">Kirim pendaftaran</button>
+          <p class="fine">Dengan mendaftar, Anda menyetujui <a href="/halaman/kebijakan-privasi" target="_blank" rel="noopener">Kebijakan Privasi</a> kami.</p>
+        </form>
+      </section>
+
+    <section class="board" id="peringkat" aria-labelledby="board-title">
+      <div class="board-head">
+        <h2 id="board-title">Kontributor teraktif {top.label}</h2>
+        <p>Dihitung dari berita yang terbit bulan ini. Bila jumlahnya sama, yang paling banyak dibaca di atas.</p>
+      </div>
+      {contest && <div class="contest"><Icon name="award" size={24} /><div set:html={textToHtml(contest)} /></div>}
+      {top.data.length > 0 ? (
+        <ol class="ranks">
+          {top.data.map((r) => (
+            <li class:list={[{ first: r.rank === 1 }]}>
+              <b class="pos">{r.rank}</b>
+              {r.avatar
+                ? <img class="ava" src={assetUrl(r.avatar)} alt="" width="44" height="44" loading="lazy" />
+                : <span class="ava" aria-hidden="true">{r.name.trim().charAt(0).toUpperCase()}</span>}
+              <span class="who"><b>{r.name}</b>{r.campus && <small>{r.campus}</small>}</span>
+              <span class="got"><b>{num(r.articles)} berita</b><small>{num(r.views)} kali dibaca</small></span>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p class="none">Belum ada berita kontributor yang terbit bulan ini. Posisi pertama masih kosong untuk Anda.</p>
+      )}
+      {champion && <p class="champ">Teraktif {before.label}: <b>{champion.name}</b>{champion.campus && `, ${champion.campus}`} ({num(champion.articles)} berita)</p>}
+    </section>
+
+    <section class="share" aria-labelledby="share-title">
+      <div>
+        <h2 id="share-title">Ajak teman kampus Anda</h2>
+        <p>Kirim undangan ini ke grup jurusan, himpunan, atau humas.</p>
+      </div>
+      <div class="share-act">
+        <a class="btn wa" href={`https://wa.me/?text=${encodeURIComponent(waText)}`} target="_blank" rel="noopener">Kirim ke WhatsApp</a>
+        <button type="button" class="btn line" id="share-photo" data-src="/gambar/kontributor-bagikan.jpg?v=1" data-text={waText} data-name="kontributor-edutechid.jpg" hidden><Icon name="image" size={18} /><span aria-live="polite">Kirim foto + teks</span></button>
+        <button type="button" class="btn line" data-share="copy" data-url={pageUrl}><Icon name="copy" size={18} /><span aria-live="polite">Salin tautan</span></button>
+      </div>
+    </section>
+    </main>
+  </div>
+
+  <Footer />
+</Layout>
+
+<script>
+  import '../lib/contributor-form';
+  import { setupShare } from '../lib/share';
+  setupShare();
+</script>

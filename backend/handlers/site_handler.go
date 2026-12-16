@@ -28,6 +28,8 @@ var settingKeys = map[string]int{
 	// Kolom video di beranda (mis. "EnhaPodcast") dan tautan kanal YouTube-nya
 	"video_section_title": 60,
 	"video_channel_url":   300,
+	// Pengumuman sayembara bulanan di halaman /kontributor (kosong = tidak tampil)
+	"contributor_contest": 500,
 }
 
 // GetSettings — GET /api/settings (publik)

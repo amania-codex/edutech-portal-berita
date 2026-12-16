@@ -3,7 +3,8 @@
 // header   : satu area lebar di kepala situs; beberapa poster tampil bergantian.
 //            Di HP pindah ke bawah logo dan memakai "gambar versi HP" bila ada.
 // carousel : beberapa gambar potret bergeser otomatis (bisa digeser/diklik titiknya).
-// tengah / samping : poster ditampilkan berurutan.
+// tengah / samping : poster ditampilkan berurutan; "tengah" juga memakai gambar versi HP bila ada.
+// Poster yang menuju halaman situs sendiri (mis. /kontributor) tidak diberi label "IKLAN".
 import { bannerLink, type Banner } from '../lib/site';
 
 export interface Props {
@@ -20,7 +21,7 @@ const list = variant === 'carousel' ? [...banners].sort((a, b) => a.id - b.id) :
       const link = bannerLink(b);
       return (
         <a class:list={['poster-slot', { 'is-active': i === 0 }]} href={link.href} target={link.target} rel={link.rel} title={b.title} data-banner={b.id} aria-hidden={i === 0 ? undefined : 'true'} tabindex={i === 0 ? undefined : -1}>
-          <span class="ad-label">IKLAN</span>
+          {!link.own && <span class="ad-label">IKLAN</span>}
           <picture>
             {b.imageMobileUrl && <source media="(max-width: 980px)" srcset={b.imageMobileUrl} />}
             <img src={b.imageUrl} alt={b.title} loading={i === 0 ? 'eager' : 'lazy'} />
@@ -59,9 +60,12 @@ const list = variant === 'carousel' ? [...banners].sort((a, b) => a.id - b.id) :
 {(variant === 'tengah' || variant === 'samping') && list.map((b) => {
   const link = bannerLink(b);
   return (
-    <a class={`poster-slot poster-${variant}`} href={link.href} target={link.target} rel={link.rel} title={b.title} data-banner={b.id}>
-      <span class="ad-label">IKLAN</span>
-      <img src={b.imageUrl} alt={b.title} loading="lazy" />
+    <a class:list={['poster-slot', `poster-${variant}`, { 'has-mobile': variant === 'tengah' && b.imageMobileUrl, 'is-own': link.own }]} href={link.href} target={link.target} rel={link.rel} title={b.title} data-banner={b.id}>
+      {!link.own && <span class="ad-label">IKLAN</span>}
+      <picture>
+        {variant === 'tengah' && b.imageMobileUrl && <source media="(max-width: 640px)" srcset={b.imageMobileUrl} />}
+        <img src={b.imageUrl} alt={b.title} loading="lazy" />
+      </picture>
     </a>
   );
 })}
@@ -176,6 +180,13 @@ const list = variant === 'carousel' ? [...banners].sort((a, b) => a.id - b.id) :
   .poster-tengah img {
     max-height: 240px;
     object-fit: contain;
+  }
+  /* spanduk situs sendiri (bukan iklan) selebar kolom */
+  .poster-tengah.is-own img { max-height: 420px; }
+  /* gambar versi HP memang dibuat untuk layar sempit: tampil utuh */
+  @media (max-width: 640px) {
+    .poster-tengah.has-mobile img,
+    .poster-tengah.has-mobile.is-own img { max-height: none; }
   }
 
   /* ---------- Header: poster bertumpuk di satu sel, yang aktif tampil ---------- */

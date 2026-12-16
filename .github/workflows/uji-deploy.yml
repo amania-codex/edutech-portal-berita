@@ -178,6 +178,18 @@ jobs:
           test "$(grep -o 'carousel-slide' /tmp/beranda.html | wc -l)" -ge 5
           SLUG=$(curl -s "$B/api/news?limit=1&lite=1" | grep -oE '"slug":"[^"]+"' | head -1 | cut -d'"' -f4)
           curl -s "$B/berita/$SLUG" | grep -q 'class="content-ad"'
+          # undangan kontributor: spanduk tengah punya gambar HP, menuju halaman sendiri, tanpa label IKLAN
+          node backend/tools/pasang-iklan.mjs deploy/iklan/kontributor | grep "2 dipasang, 0 sudah ada. Tampil di situs: 2/2"
+          sleep 6
+          curl -s $B/ > /tmp/beranda.html
+          tr '\n' ' ' < /tmp/beranda.html | grep -oE '<a[^>]*poster-tengah[^>]*href="/kontributor".{0,400}' > /tmp/spanduk.html
+          grep -q 'media="(max-width: 640px)"' /tmp/spanduk.html
+          curl -s $B/kontributor > /tmp/kontributor.html
+          grep -q 'property="og:image" content="[^"]*/gambar/kontributor-bagikan.jpg' /tmp/kontributor.html
+          curl -s -o /tmp/bagikan.jpg -w "%{http_code} %{content_type} %{size_download}\n" "$B/gambar/kontributor-bagikan.jpg?v=1" | tee /tmp/o.txt
+          grep -q "^200 image/jpeg" /tmp/o.txt
+          test "$(stat -c %s /tmp/bagikan.jpg)" -lt 300000
+          curl -s $B/sitemap-halaman.xml | grep -q '/kontributor</loc>'
           # password salah & tanpa terminal: berhenti dengan pesan jelas, tidak memasang apa pun
           if ADMIN_PASSWORD=salah-sekali node backend/tools/pasang-iklan.mjs deploy/iklan/danapathi < /dev/null > /tmp/o.txt 2>&1; then echo "seharusnya gagal"; exit 1; fi
           grep "Password admin salah" /tmp/o.txt

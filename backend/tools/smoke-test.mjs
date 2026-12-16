@@ -1126,6 +1126,101 @@ await call('DELETE', `/api/news/${kj.ID}`, { cookie: edt.cookie });
   }
 }
 
+// ---------- pendaftaran kontributor: daftar → ditolak → daftar lagi → disetujui → peringkat bulanan ----------
+{
+  const signup = async (tag) => {
+    const mail = `calon-${tag.toLowerCase()}-${run}@contoh.id`;
+    const res = await call('POST', '/api/auth/register', { body: { name: `Calon ${tag} ${run}`, email: mail, password: 'rahasia123' } });
+    return { id: res.data.user?.id, name: `Calon ${tag} ${run}`, email: mail, cookie: cookieOf(res) };
+  };
+  const apply = (who, body) => call('POST', '/api/contributors/apply', { cookie: who?.cookie, body });
+  const mineOf = async (who) => (await call('GET', '/api/contributors/me', { cookie: who.cookie })).data;
+  const form = { kind: 'mahasiswa', campus: `  Universitas   Uji ${run} `, unit: 'Teknik Informatika', phone: '0812-3456-7890', reason: 'Kegiatan himpunan <b>', sampleUrl: 'https://contoh.id/tulisan' };
+  const calon = await signup('Satu');
+  const applicants = async () => (await call('GET', '/api/admin/stats', { cookie: admin })).data.applicants;
+  const before = await applicants();
+
+  check('kontributor daftar: tamu ditolak', (await apply(null, form)).status === 401);
+  for (const [why, bad] of [['peran', { kind: 'artis' }], ['kampus', { campus: 'A' }], ['nomor kosong', { phone: '' }], ['nomor rumah', { phone: '0281 641000' }], ['tautan', { sampleUrl: 'javascript:alert(1)' }], ['cerita terlalu panjang', { reason: 'x'.repeat(1001) }]]) {
+    r = await apply(calon, { ...form, ...bad });
+    check(`kontributor daftar: isian salah ditolak (${why})`, r.status === 400 && r.data.message.length > 10, r.data);
+  }
+  check('kontributor daftar: belum mendaftar → status kosong', (await mineOf(calon)).application === null);
+  r = await apply(calon, form);
+  const ap = r.data.application || {};
+  check('kontributor daftar: terkirim, nomor & kampus dirapikan', r.status === 201 && ap.status === 'baru' && ap.phone === '6281234567890' && ap.campus === `Universitas Uji ${run}`, r.data);
+  check('kontributor daftar: angka di dashboard admin bertambah', (await applicants()) === before + 1);
+  check('kontributor daftar: angka pendaftar tidak terlihat editor', (await call('GET', '/api/admin/stats', { cookie: edt.cookie })).data.applicants === 0);
+  r = await apply(calon, { ...form, unit: 'Sistem Informasi' });
+  const note = `Pendaftaran kontributor baru: ${calon.name}`;
+  const told = async () => (await call('GET', '/api/user/notifications', { cookie: admin })).data;
+  const count = (d) => (JSON.stringify(d).match(new RegExp(note, 'g')) || []).length;
+  check('kontributor daftar: memperbaiki isian tidak membuat pendaftaran ganda', r.status === 201 && r.data.application.id === ap.id && r.data.application.unit === 'Sistem Informasi' && (await applicants()) === before + 1, r.data);
+  check('kontributor daftar: admin diberi tahu sekali saja', count(await told()) === 1);
+
+  const list = (status) => call('GET', `/api/admin/contributors?status=${status}&q=${encodeURIComponent(calon.email)}`, { cookie: admin });
+  r = await list('baru');
+  check('kontributor admin: pendaftar ada di daftar, isian tidak diubah', r.status === 200 && r.data.total === 1 && r.data.data[0].email === calon.email && r.data.data[0].reason === 'Kegiatan himpunan <b>' && r.data.counts.baru === 1, r.data);
+  const review = (body, cookie = admin) => call('PUT', `/api/admin/contributors/${ap.id}`, { cookie, body });
+  for (const [who, cookie] of [['pendaftar', calon.cookie], ['editor', edt.cookie]]) {
+    check(`kontributor admin: ${who} tidak bisa melihat daftar`, (await call('GET', '/api/admin/contributors', { cookie })).status === 403);
+    check(`kontributor admin: ${who} tidak bisa menyetujui`, (await review({ status: 'disetujui' }, cookie)).status === 403);
+  }
+  check('kontributor admin: menolak wajib beralasan', (await review({ status: 'ditolak' })).status === 400);
+  check('kontributor admin: keputusan aneh ditolak', (await review({ status: 'admin' })).status === 400);
+  check('kontributor admin: pendaftaran tak ada → 404', (await call('PUT', '/api/admin/contributors/99999999', { cookie: admin, body: { status: 'disetujui' } })).status === 404);
+  r = await review({ status: 'ditolak', note: 'Nama kampus belum lengkap.' });
+  let st = await mineOf(calon);
+  check('kontributor admin: ditolak, alasannya dibaca pendaftar', r.status === 200 && st.application.status === 'ditolak' && st.application.note === 'Nama kampus belum lengkap.' && st.canWrite === false, st);
+  check('kontributor ditolak: alasannya masuk Kotak Masuk', JSON.stringify((await call('GET', '/api/user/notifications', { cookie: calon.cookie })).data).includes('Nama kampus belum lengkap.'));
+  r = await apply(calon, form);
+  check('kontributor ditolak: boleh mendaftar lagi', r.status === 201 && r.data.application.id === ap.id && r.data.application.status === 'baru' && r.data.application.note === '' && !r.data.application.reviewedAt, r.data);
+
+  const write = (who, title) => call('POST', '/api/news', { cookie: who.cookie, body: { title, content: '<p>Isi berita kampus.</p>', category: catName, status: 'published' } });
+  check('kontributor: sebelum disetujui belum bisa menulis', (await write(calon, `Terlalu Cepat ${run}`)).status === 403);
+  const twice = await Promise.all([review({ status: 'disetujui' }), review({ status: 'disetujui' })]);
+  check('kontributor admin: disetujui; dua klik bersamaan hanya berlaku sekali', twice.map((x) => x.status).sort().join() === '200,409', twice.map((x) => x.data));
+  st = await mineOf(calon);
+  check('kontributor disetujui: langsung bisa menulis tanpa masuk ulang', st.canWrite === true && st.role === 'kontributor' && st.application.status === 'disetujui', st);
+  check('kontributor disetujui: tidak bisa ditolak dari sini', (await review({ status: 'ditolak', note: 'berubah pikiran' })).status === 409);
+  check('kontributor disetujui: mendaftar lagi ditolak', (await apply(calon, form)).status === 409);
+  check('kontributor: keputusan tercatat di riwayat', (await call('GET', '/api/admin/activity?limit=50', { cookie: admin })).status === 200 && JSON.stringify((await call('GET', '/api/admin/activity?type=pengguna&limit=50', { cookie: admin })).data).includes(`Pendaftaran kontributor dari Universitas Uji ${run} disetujui`));
+  if ((await call('GET', '/api/admin/newsletter/status', { cookie: admin })).data.configured) {
+    let mails = [];
+    for (let i = 0; i < 40 && mails.length < 2; i++) {
+      mails = await (await fetch(`http://localhost:2526/?to=${encodeURIComponent(calon.email)}`)).json();
+      if (mails.length < 2) await new Promise((res) => setTimeout(res, 500));
+    }
+    const all = mails.map((m) => m.text).join('\n');
+    check('kontributor: email keputusan terkirim (ditolak & disetujui)', mails.length === 2 && all.includes('Nama kampus belum lengkap.') && all.includes('/dashboard/news/create') && all.includes('/kontributor'), mails.map((m) => m.headers));
+  }
+
+  // peringkat: hanya berita yang sudah TERBIT yang dihitung
+  const month = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 7);
+  const board = async (bulan = month) => (await call('GET', `/api/contributors/top?limit=50&bulan=${bulan}`)).data;
+  const rankOf = async () => (await board()).data.find((x) => x.name === calon.name);
+  const ids = [];
+  for (const n of [1, 2]) ids.push((await write(calon, `Berita Kampus ${n} ${run}`)).data.data?.ID);
+  check('peringkat: berita yang menunggu persetujuan belum dihitung', !(await rankOf()));
+  for (const id of ids) await call('POST', `/api/news/${id}/review`, { cookie: edt.cookie, body: { keputusan: 'setujui' } });
+  let rk = await rankOf();
+  check('peringkat: dua berita terbit dihitung, lengkap dengan kampus', rk?.articles === 2 && rk.campus === `Universitas Uji ${run}` && rk.rank >= 1, rk);
+  const top = await board();
+  check('peringkat: terbanyak di atas, tanpa data pribadi', top.data.every((x, i) => i === 0 || top.data[i - 1].articles >= x.articles) && !/@|628|phone|email/.test(JSON.stringify(top.data)) && /^\w+ \d{4}$/.test(top.label), top);
+  check('peringkat: bulan lain tidak ikut', !(await board('2020-01')).data.length);
+  check('peringkat: bulan salah ditolak', (await call('GET', '/api/contributors/top?bulan=12-2026')).status === 400);
+  await call('DELETE', `/api/news/${ids[0]}`, { cookie: admin });
+  rk = await rankOf();
+  check('peringkat: berita yang dihapus tidak dihitung', rk?.articles === 1, rk);
+  await call('DELETE', `/api/news/${ids[1]}`, { cookie: admin });
+
+  r = await call('PUT', '/api/admin/settings', { cookie: admin, body: { contributor_contest: `Sayembara uji ${run}` } });
+  check('sayembara: pengumuman tersimpan', r.status === 200 && r.data.contributor_contest === `Sayembara uji ${run}`, r.data);
+  await call('PUT', '/api/admin/settings', { cookie: admin, body: { contributor_contest: '' } });
+
+  check('hapus akun kontributor: pendaftarannya ikut terhapus', (await call('DELETE', `/api/admin/users/${calon.id}`, { cookie: admin })).status === 200 && (await list('')).data.total === 0);
+}
+
 // ---------- CORS ----------
 r = await call('OPTIONS', '/api/news', { headers: { Origin: 'http://localhost:4321', 'Access-Control-Request-Method': 'PUT' } });
 check('CORS frontend diizinkan', r.headers.get('access-control-allow-origin') === 'http://localhost:4321' && r.headers.get('access-control-allow-credentials') === 'true');

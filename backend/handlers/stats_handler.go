@@ -45,10 +45,12 @@ func GetAdminStats(c *fiber.Ctx) error {
 		return c.Status(500).JSON(fiber.Map{"message": "Gagal mengambil statistik."})
 	}
 
-	var subscribers int64
+	var subscribers, applicants int64
 	if claims.Role == models.RoleAdmin {
 		database.DB.Model(&models.NewsletterSubscriber{}).Count(&subscribers)
+		// pendaftar kontributor yang menunggu keputusan
+		database.DB.Table("contributor_applications ca").Joins("JOIN users u ON u.id = ca.user_id AND u.deleted_at IS NULL").Where("ca.status = ?", models.ContributorBaru).Count(&applicants)
 	}
 
-	return c.JSON(fiber.Map{"news": news, "comments": comments, "subscribers": subscribers})
+	return c.JSON(fiber.Map{"news": news, "comments": comments, "subscribers": subscribers, "applicants": applicants})
 }
