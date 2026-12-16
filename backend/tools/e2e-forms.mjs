@@ -454,7 +454,37 @@ try {
 
   // --- newsletter & pencarian
   await go('/');
-  check('header: sudah masuk → ikon avatar ke dashboard', await until(`(() => { const a = document.getElementById('authBtn'); return a.className === 'auth-avatar' && !!a.querySelector('svg, img') && a.textContent.trim() === '' && a.getAttribute('href') === '/dashboard' && a.getAttribute('aria-label').includes('dashboard'); })()`));
+  const menuOpen = `getComputedStyle(document.getElementById('accountMenu')).visibility === 'visible'`;
+  check('header: sudah masuk → avatar menggantikan tombol Masuk', await until(`!document.getElementById('account').hidden && document.getElementById('authBtn').hidden && !!document.querySelector('#accountBtn svg, #accountBtn img')`));
+  check('header: menu akun tertutup di awal', (await ev(menuOpen)) === false);
+  await click('#accountBtn');
+  check('header: klik avatar → nama, Dashboard, dan Keluar', await until(`${menuOpen} && document.getElementById('accountEmail').textContent === ${js(ADMIN.email)} && !document.getElementById('accountDashboard').hidden && document.getElementById('accountLogout').getBoundingClientRect().height >= 44`));
+  await ev(`document.getElementById('accountBtn').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+  check('header: Esc menutup menu akun', await until(`!(${menuOpen})`));
+  await click('#accountBtn');
+  await until(menuOpen);
+  await ev(`document.querySelector('main, footer').click()`);
+  check('header: klik di luar menutup menu akun', await until(`!(${menuOpen})`));
+  for (const width of [320, 390, 768, 1024, 1300]) {
+    await send('Emulation.setDeviceMetricsOverride', { width, height: 800, deviceScaleFactor: 1, mobile: width < 700 });
+    await go('/');
+    await until(`!document.getElementById('account').hidden`);
+    await click('#accountBtn');
+    await until(menuOpen);
+    const bad = await ev(`(() => { const w = document.documentElement.clientWidth, out = [];
+      const box = (s) => document.querySelector(s).getBoundingClientRect();
+      const m = box('#accountMenu'); if (m.left < 0 || m.right > w) out.push('menu keluar layar');
+      const sizes = [...document.querySelectorAll('.header-actions .round, #mobileMenu')].filter((b) => b.offsetParent).map((b) => Math.round(b.getBoundingClientRect().width) + 'x' + Math.round(b.getBoundingClientRect().height));
+      if (new Set(sizes).size !== 1) out.push('ukuran tombol beda: ' + sizes);
+      if ([...document.querySelectorAll('.header-actions .round, #mobileMenu')].some((b) => b.offsetParent && [...b.querySelectorAll('svg')].filter((i) => i.getBoundingClientRect().width).length > 1)) out.push('ikon dobel');
+      if (box('.brand img').width < 100) out.push('logo terlalu kecil');
+      if (box('.brand img').right > box('.header-actions').left) out.push('logo menimpa tombol');
+      if (w > 980 && document.querySelector('.nav-inner').scrollWidth > document.querySelector('.nav-inner').clientWidth + 1) out.push('menu utama terpotong');
+      return out; })()`);
+    check(`header ${width}px: proporsional & menu akun muat`, Array.isArray(bad) && bad.length === 0, bad);
+  }
+  await send('Emulation.setDeviceMetricsOverride', { width: 1300, height: 950, deviceScaleFactor: 1, mobile: false });
+  await go('/');
   await fill('#emailInput', 'a@b');
   await submit('#newsletterForm');
   check('newsletter: email tidak valid ditolak (modal)', await until(`document.getElementById('newsletterMessage').textContent.includes('tidak valid')`) && await modalHas('tidak valid'));
@@ -672,7 +702,12 @@ try {
   await fill('#old-password', 'rahasia-awal-1');
   await submit('#password-form');
   check('ganti password: berhasil', await until(`document.getElementById('notify').textContent.includes('berhasil') && document.getElementById('new-password').value === ''`));
-  check('logout pengguna', await logout());
+  await go(`/berita/${slug}`);
+  await until(`!document.getElementById('account').hidden`);
+  check('header pembaca: tanpa Dashboard redaksi', (await ev(`document.getElementById('accountDashboard').hidden`)) === true);
+  await click('#accountBtn');
+  await click('#accountLogout');
+  check('logout lewat menu avatar (tetap di berita)', await until(`document.readyState === 'complete' && !document.getElementById('authBtn').hidden && document.getElementById('account').hidden && location.pathname.startsWith('/berita/')`) && (await (async () => { await go('/user'); return until(`location.pathname === '/login'`); })()));
   check('login dengan password baru', await login(userEmail, 'rahasia-baru-2') && (await path_()).startsWith('/user'));
   await logout();
 
