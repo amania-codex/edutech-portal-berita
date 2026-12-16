@@ -157,7 +157,10 @@ try {
   {
     const html = await (await fetch(BASE + `/berita/${slug}`)).text();
     const og = (html.match(/<meta property="og:image" content="([^"]*)"/) || [])[1] || '';
-    check('situs: gambar pratinjau saat dibagikan (og:image) berupa alamat lengkap', og.startsWith('http') && og.includes('/uploads/'), og);
+    check('situs: gambar pratinjau saat dibagikan (og:image) berupa alamat lengkap', og.startsWith('http') && og.includes('/bagikan.jpg?v='), og);
+    const shared = await fetch(og);
+    const jpg = Buffer.from(await shared.arrayBuffer());
+    check('situs: gambar pratinjau berupa JPG ringan (syarat WhatsApp)', shared.status === 200 && shared.headers.get('content-type') === 'image/jpeg' && jpg[0] === 0xff && jpg[1] === 0xd8 && jpg.length < 300 * 1024, [shared.status, shared.headers.get('content-type'), jpg.length]);
     const home = await (await fetch(BASE + '/')).text();
     const logo = [...home.matchAll(/(?:src|href)="(\/logo\/[^"]+)"/g)].map((m) => m[1]);
     const bad = (await Promise.all([...new Set(logo)].map(async (u) => [u, (await fetch(BASE + u)).status]))).filter(([, s]) => s !== 200);
@@ -169,6 +172,25 @@ try {
   check('situs: gambar utama termuat', await until(`(() => { const i = document.querySelector('.article-hero-img img'); return !!i && i.complete && i.naturalWidth > 0; })()`));
   check('berita: penulis & tanggal WIB tampil', (await ev(`document.querySelector('.byline-people')?.textContent.includes('Redaksi Uji') && /WIB/.test(document.querySelector('.byline-meta')?.textContent || '')`)) === true);
   check('berita: tombol bagikan berisi alamat halaman', (await ev(`(() => { const wa = document.querySelector('a[data-share="wa"]'); return !!wa && wa.href.startsWith('https://wa.me/') && wa.href.includes(encodeURIComponent(location.pathname)); })()`)) === true);
+  check('berita: pesan WhatsApp berisi judul tebal dan tautan di akhir', (await ev(`(() => { const t = new URL(document.querySelector('.share-box a[data-share="wa"]').href).searchParams.get('text'); return t.startsWith('*' + document.querySelector('h1').textContent.trim() + '*') && t.endsWith(location.pathname); })()`)) === true);
+  check('berita: tombol bagikan terbaca (warna tulisan beda dari latar)', (await ev(`(() => { const c = getComputedStyle(document.getElementById('copy-link')).color; return c !== getComputedStyle(document.querySelector('.share-box')).backgroundColor; })()`)) === true);
+  await ev(`(() => { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t) => { window.__copied = t; } } }); document.getElementById('copy-link').click(); return true; })()`);
+  check('berita: Salin tautan menyalin alamat berita', await until(`String(window.__copied).endsWith(location.pathname) && document.getElementById('copy-link').textContent.includes('tersalin')`));
+  check('berita: Kirim foto tidak tampil di komputer', (await ev(`document.getElementById('share-photo').hidden`)) === true);
+  {
+    // HP: menu bagikan terbuka dengan foto terlampir dan teksnya
+    const stub = await send('Page.addScriptToEvaluateOnNewDocument', { source: `navigator.canShare = () => true; navigator.share = async (d) => { window.__shared = { name: d.files[0].name, type: d.files[0].type, size: d.files[0].size, text: d.text }; };` });
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+    await send('Emulation.setTouchEmulationEnabled', { enabled: true });
+    await go(`/berita/${slug}`);
+    check('berita (HP): tombol Kirim foto tampil', await until(`document.getElementById('share-photo').hidden === false`));
+    await click('#share-photo');
+    check('berita (HP): foto JPG dan teks ikut terkirim', await until(`window.__shared?.type === 'image/jpeg' && window.__shared.size > 1000 && window.__shared.text.endsWith(location.pathname)`), await ev('window.__shared'));
+    await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: stub.result.identifier });
+    await send('Emulation.setTouchEmulationEnabled', { enabled: false });
+    await send('Emulation.setDeviceMetricsOverride', { width: 1300, height: 950, deviceScaleFactor: 1, mobile: false });
+    await go(`/berita/${slug}`);
+  }
   check('berita: Berita Terkait tampil', (await ev(`document.querySelectorAll('.related-card').length`)) > 0);
 
   // --- Asisten penulisan: skor keterbacaan & perkiraan pembaca

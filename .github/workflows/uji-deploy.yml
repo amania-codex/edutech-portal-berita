@@ -195,6 +195,10 @@ jobs:
           curl -sf "$URL" > /tmp/berita.html
           grep -q "Selasa (15/12/2026)" /tmp/berita.html
           if grep -q 'foto:' /tmp/berita.html; then echo "foto belum diganti alamatnya"; exit 1; fi
+          IMG=$(grep -oE 'property="og:image" content="[^"]+' /tmp/berita.html | cut -d'"' -f4); echo "$IMG"
+          curl -s -o /tmp/bagikan.jpg -w '%{http_code} %{content_type}\n' "$IMG" | grep "200 image/jpeg"
+          file /tmp/bagikan.jpg | grep "1200x630"
+          test "$(stat -c %s /tmp/bagikan.jpg)" -lt 300000
 
       - name: Pasang ulang dan build ulang frontend saja
         run: |
@@ -211,7 +215,7 @@ jobs:
           test "$(jumlah)" = "$N"
           bash deploy/deploy.sh backend --backup
           test "$(jumlah)" = "$((N + 1))"
-          test "$(curl -s -D- -o /dev/null 'http://localhost:8099/api/news?limit=1' | tr -d '\r' | awk 'tolower($1)=="x-total-count:"{print $2}')" = 2817
+          test "$(curl -s -D- -o /dev/null 'http://localhost:8099/api/news?limit=1' | tr -d '\r' | awk 'tolower($1)=="x-total-count:"{print $2}')" = 2818 # 2817 + paket berita di atas
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8099/kategori/semua)" = 200
 
       - name: Versi rusak dikembalikan ke versi sebelumnya

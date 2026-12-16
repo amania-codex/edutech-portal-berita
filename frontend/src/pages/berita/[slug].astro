@@ -1,10 +1,12 @@
 ---
+import { createHash } from "node:crypto";
 import Layout from "../../layouts/Layout.astro";
 import Navbar from "../../components/Navbar.astro";
 import TrendingNews from "../../components/TrendingNews.astro";
 import Footer from "../../components/Footer.astro";
 import Comments from "../../components/Comments.astro";
 import Poster from "../../components/Poster.astro";
+import Icon from "../../components/Icon.astro";
 import { FALLBACK_IMAGE, apiFind, getNews, getTrending, normalizeNews, renderContent, type News } from "../../lib/news";
 import { insertContentAds, insertReadAlso, prepareArticle } from "../../lib/article";
 import { bannersAt, contentAdHtml } from "../../lib/site";
@@ -109,6 +111,28 @@ const structured = [
     ],
   },
 ];
+// Gambar pratinjau untuk WhatsApp dkk. (backend share_image.go). ?v berubah bila fotonya diganti,
+// karena WhatsApp dan Facebook menyimpan gambar lama berdasarkan alamatnya.
+const ownPhoto = String(raw.imageUrl || "").includes("/uploads/");
+const sharePath = `/api/news/${article.id}/bagikan.jpg?v=${createHash("sha1").update(String(raw.imageUrl)).digest("hex").slice(0, 8)}`;
+const shareImg = ownPhoto ? origin + sharePath : raw.imageUrl ? article.imageUrl : undefined;
+
+// Pesan WhatsApp: judul tebal, ringkasan singkat, lalu tautan
+const shortText = (text: string, max: number) => {
+  const t = text.replace(/\s+/g, " ").trim();
+  return t.length <= max ? t : `${t.slice(0, t.lastIndexOf(" ", max)).replace(/[\s.,;:–-]+$/, "")}…`;
+};
+const summary = shortText(prepared.subtitle || article.excerpt || "", 180);
+const waText = [
+  `*${article.title.replace(/\*/g, "").trim()}*`,
+  summary && summary !== article.title ? summary : "",
+  `Baca selengkapnya:\n${pageUrl}`,
+].filter(Boolean).join("\n\n");
+const shareLinks = {
+  wa: `https://wa.me/?text=${encodeURIComponent(waText)}`,
+  fb: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(pageUrl)}`,
+  x: `https://twitter.com/intent/tweet?text=${encodeURIComponent(article.title)}&url=${encodeURIComponent(pageUrl)}`,
+};
 const shortDate = (d: string) =>
   d ? new Date(d).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" }) : "";
 ---
@@ -116,7 +140,9 @@ const shortDate = (d: string) =>
 <Layout
   title={`${article.title} — EduTech News Portal`}
   description={prepared.subtitle || article.excerpt || article.title}
-  image={article.imageUrl}
+  shareTitle={article.title}
+  image={shareImg}
+  shareImage={ownPhoto}
   type="article"
 >
   <Fragment slot="head">
@@ -164,16 +190,16 @@ const shortDate = (d: string) =>
             </p>
           </div>
           <div class="share-icons" aria-label="Bagikan berita">
-            <a class="share-icon share-wa" data-share="wa" href="#" target="_blank" rel="noopener" aria-label="Bagikan ke WhatsApp" title="WhatsApp">
+            <a class="share-icon share-wa" data-share="wa" href={shareLinks.wa} target="_blank" rel="noopener" aria-label="Bagikan ke WhatsApp" title="WhatsApp">
               <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.47 14.38c-.3-.15-1.75-.86-2.02-.96-.27-.1-.47-.15-.67.15-.2.3-.77.96-.94 1.16-.17.2-.35.22-.64.07-.3-.15-1.25-.46-2.38-1.47-.88-.79-1.47-1.76-1.65-2.06-.17-.3-.02-.46.13-.6.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.03-.52-.07-.15-.67-1.6-.92-2.2-.24-.58-.49-.5-.67-.5h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.21 3.08c.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.69.63.71.22 1.36.19 1.87.12.57-.09 1.75-.72 2-1.41.25-.7.25-1.29.17-1.41-.07-.13-.27-.2-.57-.35M12.05 21.5h-.01a9.4 9.4 0 0 1-4.8-1.31l-.34-.2-3.56.93.95-3.47-.22-.36a9.4 9.4 0 0 1-1.44-5.02c0-5.2 4.23-9.42 9.43-9.42a9.36 9.36 0 0 1 6.66 2.76 9.36 9.36 0 0 1 2.76 6.67c0 5.2-4.23 9.42-9.43 9.42m8.02-17.44A11.27 11.27 0 0 0 12.05.75C5.8.75.7 5.84.7 12.1c0 2 .52 3.95 1.52 5.67L.6 23.25l5.6-1.47a11.33 11.33 0 0 0 5.84 1.6c6.26 0 11.35-5.1 11.35-11.35 0-3.03-1.18-5.88-3.32-8.02"/></svg>
             </a>
-            <a class="share-icon share-fbk" data-share="fb" href="#" target="_blank" rel="noopener" aria-label="Bagikan ke Facebook" title="Facebook">
+            <a class="share-icon share-fbk" data-share="fb" href={shareLinks.fb} target="_blank" rel="noopener" aria-label="Bagikan ke Facebook" title="Facebook">
               <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9.1 23.7v-8H6.63V12h2.47v-1.58c0-4.09 1.85-5.98 5.86-5.98.4 0 .96.04 1.47.1.5.06.88.13 1.14.2v3.32a8.6 8.6 0 0 0-.65-.03h-.74c-.7 0-1.26.1-1.67.31a1.7 1.7 0 0 0-.68.62c-.18.33-.27.75-.27 1.24V12h3.6l-.5 3.67h-3.1v7.98H9.1z"/></svg>
             </a>
-            <a class="share-icon share-x" data-share="x" href="#" target="_blank" rel="noopener" aria-label="Bagikan ke X" title="X (Twitter)">
+            <a class="share-icon share-x" data-share="x" href={shareLinks.x} target="_blank" rel="noopener" aria-label="Bagikan ke X" title="X (Twitter)">
               <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.24 2.25h3.31l-7.23 8.26 8.5 11.24h-6.66l-5.21-6.82-5.97 6.82H1.68l7.73-8.84L1.25 2.25h6.83l4.71 6.23zm-1.16 17.52h1.83L7.08 4.13H5.12z"/></svg>
             </a>
-            <button type="button" class="share-icon share-link" data-share="copy" aria-label="Salin tautan" title="Salin tautan">
+            <button type="button" class="share-icon share-link" data-share="copy" data-url={pageUrl} aria-label="Salin tautan" title="Salin tautan">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
             </button>
           </div>
@@ -240,6 +266,34 @@ const shortDate = (d: string) =>
         </div>
       )}
 
+      <section class="share-box" aria-labelledby="share-title">
+        <h2 class="share-title" id="share-title">Bagikan berita ini</h2>
+        <div class="share-main">
+          <a class="share-btn share-whatsapp" data-share="wa" href={shareLinks.wa} target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.47 14.38c-.3-.15-1.75-.86-2.02-.96-.27-.1-.47-.15-.67.15-.2.3-.77.96-.94 1.16-.17.2-.35.22-.64.07-.3-.15-1.25-.46-2.38-1.47-.88-.79-1.47-1.76-1.65-2.06-.17-.3-.02-.46.13-.6.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.03-.52-.07-.15-.67-1.6-.92-2.2-.24-.58-.49-.5-.67-.5h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.21 3.08c.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.69.63.71.22 1.36.19 1.87.12.57-.09 1.75-.72 2-1.41.25-.7.25-1.29.17-1.41-.07-.13-.27-.2-.57-.35M12.05 21.5h-.01a9.4 9.4 0 0 1-4.8-1.31l-.34-.2-3.56.93.95-3.47-.22-.36a9.4 9.4 0 0 1-1.44-5.02c0-5.2 4.23-9.42 9.43-9.42a9.36 9.36 0 0 1 6.66 2.76 9.36 9.36 0 0 1 2.76 6.67c0 5.2-4.23 9.42-9.43 9.42m8.02-17.44A11.27 11.27 0 0 0 12.05.75C5.8.75.7 5.84.7 12.1c0 2 .52 3.95 1.52 5.67L.6 23.25l5.6-1.47a11.33 11.33 0 0 0 5.84 1.6c6.26 0 11.35-5.1 11.35-11.35 0-3.03-1.18-5.88-3.32-8.02"/></svg>
+            Kirim ke WhatsApp
+          </a>
+          {ownPhoto && (
+            <button type="button" id="share-photo" class="share-btn share-plain" data-src={sharePath} data-text={waText} data-name={`${article.slug.slice(0, 60)}.jpg`} hidden>
+              <Icon name="image" size={18} />
+              <span aria-live="polite">Kirim foto + teks</span>
+            </button>
+          )}
+          <button type="button" id="copy-link" class="share-btn share-plain" data-share="copy" data-url={pageUrl}>
+            <Icon name="copy" size={18} />
+            <span aria-live="polite">Salin tautan</span>
+          </button>
+          <span class="share-more">
+            <a class="share-icon share-fbk" data-share="fb" href={shareLinks.fb} target="_blank" rel="noopener" aria-label="Bagikan ke Facebook" title="Facebook">
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9.1 23.7v-8H6.63V12h2.47v-1.58c0-4.09 1.85-5.98 5.86-5.98.4 0 .96.04 1.47.1.5.06.88.13 1.14.2v3.32a8.6 8.6 0 0 0-.65-.03h-.74c-.7 0-1.26.1-1.67.31a1.7 1.7 0 0 0-.68.62c-.18.33-.27.75-.27 1.24V12h3.6l-.5 3.67h-3.1v7.98H9.1z"/></svg>
+            </a>
+            <a class="share-icon share-x" data-share="x" href={shareLinks.x} target="_blank" rel="noopener" aria-label="Bagikan ke X" title="X (Twitter)">
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.24 2.25h3.31l-7.23 8.26 8.5 11.24h-6.66l-5.21-6.82-5.97 6.82H1.68l7.73-8.84L1.25 2.25h6.83l4.71 6.23zm-1.16 17.52h1.83L7.08 4.13H5.12z"/></svg>
+            </a>
+          </span>
+        </div>
+      </section>
+
       <div class="article-share">
         <button id="bookmark-btn" class="share-btn share-save" data-id={article.id} hidden>
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -247,11 +301,6 @@ const shortDate = (d: string) =>
           </svg>
           <span id="bm-text">Simpan Berita</span>
         </button>
-        <span class="share-label">Bagikan:</span>
-        <a class="share-btn share-whatsapp" data-share="wa" href="#" target="_blank" rel="noopener">WhatsApp</a>
-        <a id="share-fb" class="share-btn share-facebook" data-share="fb" href="#" target="_blank" rel="noopener">Facebook</a>
-        <a id="share-tw" class="share-btn share-twitter" data-share="x" href="#" target="_blank" rel="noopener">X (Twitter)</a>
-        <button id="copy-link" type="button" class="share-btn share-copy" data-share="copy">Salin Link</button>
       </div>
 
       {story && (
@@ -409,7 +458,7 @@ const shortDate = (d: string) =>
     font-size: var(--text-xs);
     color: var(--color-text-muted);
   }
-  .byline-meta > * + *::before { content: "•"; margin: 0 8px; opacity: 0.6; }
+  .byline-meta > :not(:last-child)::after { content: "•"; margin: 0 8px; opacity: 0.6; }
 
   .share-icons { display: flex; gap: 8px; }
   .share-icon {
@@ -557,17 +606,30 @@ const shortDate = (d: string) =>
   .tag-pill:hover { background: var(--color-accent); color: #fff; }
 
   /* Bagikan (bawah) */
+  .share-box {
+    margin-bottom: var(--space-5);
+    padding: var(--space-5);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+  }
+  .share-title { margin: 0 0 var(--space-3); font-size: var(--text-md); font-weight: 800; color: var(--color-text-primary); }
+  .share-main { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+  .share-main .share-btn { min-height: 44px; padding: 0 18px; justify-content: center; font-size: var(--text-sm); }
+  .share-main .share-btn :global(svg) { width: 18px; height: 18px; flex: none; }
+  .share-main .share-whatsapp { background: #0b7a3e; } /* hijau WhatsApp digelapkan agar teks putih terbaca */
+  .share-main .share-whatsapp:hover { background: #086332; }
+  .share-main .share-plain { background: transparent; color: var(--color-text-primary); border: 1px solid var(--color-border); }
+  .share-main .share-plain:hover { border-color: var(--color-text-muted); }
+  .share-main .share-plain.copied { color: var(--color-green); border-color: var(--color-green); }
+  .share-more { display: inline-flex; gap: var(--space-2); }
+  .share-more .share-icon { width: 44px; height: 44px; }
   .article-share {
     display: flex;
     align-items: center;
     gap: var(--space-2);
     flex-wrap: wrap;
     margin-bottom: var(--space-8);
-  }
-  .share-label {
-    font-size: var(--text-sm);
-    font-weight: 700;
-    color: var(--color-text-secondary);
   }
   .share-btn {
     display: inline-flex;
@@ -586,16 +648,11 @@ const shortDate = (d: string) =>
   }
   .share-btn[hidden] { display: none; }
   .share-btn svg { width: 14px; height: 14px; }
-  .share-whatsapp { background: #25d366; }
-  .share-facebook { background: #1877f2; }
-  .share-twitter { background: #000; }
-  .share-copy,
   .share-save {
     background: var(--color-surface);
     color: var(--color-text-secondary);
     border: 1px solid var(--color-border);
   }
-  .share-copy:hover,
   .share-save:hover { background: var(--color-accent); color: #fff; border-color: var(--color-accent); }
   .share-save.bookmarked { color: var(--color-accent); border-color: var(--color-accent); }
 
@@ -657,6 +714,11 @@ const shortDate = (d: string) =>
     .related-title { font-size: var(--text-sm); }
     .article-subtitle { font-size: var(--text-md); }
     .share-icons { width: 100%; }
+    .share-icons .share-icon { width: 44px; height: 44px; }
+    .share-box { padding: var(--space-4); }
+    .share-main .share-whatsapp { flex: 1 1 100%; min-height: 48px; }
+    .share-main .share-plain { flex: 1 1 140px; padding: 0 12px; }
+    .share-more { flex: 1 1 100%; justify-content: center; margin-top: var(--space-1); }
   }
 </style>
 
@@ -855,30 +917,73 @@ const shortDate = (d: string) =>
     } catch {}
   }
 
-  // Tautan bagikan memakai alamat halaman sebenarnya
-  const pageUrl = window.location.href.split("#")[0];
-  const title = document.querySelector("h1")?.textContent?.trim() || document.title;
-  const shareUrl: Record<string, string> = {
-    wa: `https://wa.me/?text=${encodeURIComponent(`${title}\n${pageUrl}`)}`,
-    fb: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(pageUrl)}`,
-    x: `https://twitter.com/intent/tweet?text=${encodeURIComponent(title)}&url=${encodeURIComponent(pageUrl)}`,
+  // Bagikan: tautan WhatsApp/Facebook/X sudah jadi dari server; di sini salin tautan & kirim foto
+  const flash = (btn: HTMLElement, text: string, done = true) => {
+    const label = btn.querySelector("span");
+    btn.dataset.label ??= label?.textContent || "";
+    btn.classList.toggle("copied", done);
+    if (label) label.textContent = text;
+    window.clearTimeout(Number(btn.dataset.timer));
+    btn.dataset.timer = String(window.setTimeout(() => {
+      btn.classList.remove("copied");
+      if (label) label.textContent = btn.dataset.label || "";
+    }, 2500));
   };
-  document.querySelectorAll<HTMLAnchorElement>("a[data-share]").forEach((a) => {
-    a.href = shareUrl[a.dataset.share || ""] || pageUrl;
-  });
+  const copyText = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // browser dalam aplikasi (mis. dibuka dari Instagram) sering menolak cara di atas
+      const box = document.createElement("textarea");
+      box.value = text;
+      box.style.cssText = "position:fixed;opacity:0";
+      document.body.append(box);
+      box.select();
+      const ok = document.execCommand("copy");
+      box.remove();
+      return ok;
+    }
+  };
   document.querySelectorAll<HTMLButtonElement>('button[data-share="copy"]').forEach((btn) => {
-    btn.addEventListener("click", () => {
-      navigator.clipboard?.writeText(pageUrl).then(() => {
-        btn.classList.add("copied");
-        const label = btn.id === "copy-link" ? btn.textContent : null;
-        if (label !== null) btn.textContent = "✓ Link disalin!";
-        setTimeout(() => {
-          btn.classList.remove("copied");
-          if (label !== null) btn.textContent = label;
-        }, 2000);
-      });
+    btn.addEventListener("click", async () => {
+      const ok = await copyText(btn.dataset.url || location.href);
+      flash(btn, ok ? "Tautan tersalin" : "Gagal menyalin", ok);
     });
   });
+
+  // "Kirim foto + teks": membuka menu bagikan HP dengan fotonya langsung terlampir.
+  // Hanya tampil di HP yang browsernya bisa mengirim berkas.
+  const photoBtn = document.getElementById("share-photo") as HTMLButtonElement | null;
+  if (photoBtn && matchMedia("(pointer: coarse)").matches) {
+    const name = photoBtn.dataset.name || "berita.jpg";
+    let file: Promise<File> | null = null;
+    const load = () => (file ??= fetch(photoBtn.dataset.src!).then(async (res) => {
+      if (!res.ok) throw new Error(String(res.status));
+      const blob = await res.blob();
+      return new File([blob], blob.type === "image/png" ? name.replace(/jpg$/, "png") : name, { type: blob.type });
+    }).catch((err) => { file = null; throw err; }));
+    if (navigator.canShare?.({ files: [new File(["x"], name, { type: "image/jpeg" })] })) {
+      photoBtn.hidden = false;
+      // foto disiapkan saat tombolnya mulai terlihat, supaya menu langsung terbuka ketika diketuk
+      new IntersectionObserver((entries, io) => {
+        if (!entries.some((e) => e.isIntersecting)) return;
+        io.disconnect();
+        load().catch(() => {});
+      }).observe(photoBtn);
+      photoBtn.addEventListener("click", async () => {
+        try {
+          const files = [await load()];
+          await navigator.share({ files, text: photoBtn.dataset.text });
+        } catch (err) {
+          const why = (err as Error).name;
+          if (why === "AbortError") return; // pembaca menutup menu bagikan
+          // izin membuka menu habis selagi foto diunduh: foto sudah siap, cukup ketuk lagi
+          flash(photoBtn, why === "NotAllowedError" ? "Foto siap, ketuk lagi" : "Foto gagal dimuat", false);
+        }
+      });
+    }
+  }
 
   const bmBtn = document.getElementById("bookmark-btn");
   const newsId = Number(bmBtn?.dataset.id);

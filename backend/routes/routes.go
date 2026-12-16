@@ -78,6 +78,7 @@ func Setup(app *fiber.App) {
 	api.Get("/news/:id<int>/related", handlers.GetRelatedNews)
 	api.Get("/news/:id<int>/story", handlers.GetNewsStory)
 	api.Get("/news/:id<int>/next", handlers.GetNextRead)
+	api.Get("/news/:id<int>/bagikan.jpg", handlers.GetShareImage)
 	// saran pencarian dipanggil tiap beberapa ketukan (browser menunda 180 ms) → batas lebih longgar
 	api.Get("/search/suggest", limiter.New(limiter.Config{Max: 240, Expiration: 1 * time.Minute}), handlers.SearchSuggest)
 	api.Get("/headlines/active", handlers.GetActiveHeadlines)
