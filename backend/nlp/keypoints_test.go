@@ -44,6 +44,13 @@ func TestIntiBerita(t *testing.T) {
 	}
 }
 
+func TestTeksPolosTanpaKeteranganFoto(t *testing.T) {
+	got := PlainText(`<p>Isi satu.</p><figure><img src="a.jpg"><figcaption>Ucapan untuk <em>pemenang</em>.</figcaption></figure><p>Isi dua.</p>`)
+	if got != "Isi satu.\nIsi dua." {
+		t.Errorf("keterangan foto masih ikut: %q", got)
+	}
+}
+
 func TestPecahKalimatSingkatan(t *testing.T) {
 	got := Sentences(`Kombes Pol. Petrus P. Silalahi menyebut acara dihadiri Plt. Rektor Unsoed dan Dr. Budi Santoso dari Jl. Gatot Subroto No. 5 Purwokerto. Sambutan disampaikan H. Ahmad selaku ketua panitia acara. 2.800 siswa ikut serta dalam kegiatan tahunan tersebut.`)
 	want := []string{

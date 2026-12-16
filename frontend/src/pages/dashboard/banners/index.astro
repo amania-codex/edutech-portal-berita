@@ -103,9 +103,9 @@ import DashboardLayout from '../../../layouts/DashboardLayout.astro';
             </div>
 
             <div class="form-group mt-4">
-              <label class="form-label">Tautan Tujuan / Target URL (Opsional)</label>
-              <input type="url" id="banner-target-url" class="form-input" placeholder="https://seniko.id atau https://link-pendaftaran.com" />
-              <p class="form-hint">Pengunjung yang mengklik banner di beranda akan dialihkan ke alamat tautan ini.</p>
+              <label class="form-label" for="banner-target-url">Alamat web yang dibuka saat poster diklik</label>
+              <input type="text" inputmode="url" autocapitalize="off" spellcheck="false" id="banner-target-url" class="form-input" placeholder="Contoh: seniko.id atau https://seniko.id/daftar" />
+              <p class="form-hint">Tanpa alamat ini, poster hanya tampil dan tidak bisa diklik.</p>
             </div>
 
             <div class="form-group mt-4">
@@ -191,7 +191,7 @@ import DashboardLayout from '../../../layouts/DashboardLayout.astro';
                             <line x1="10" y1="14" x2="21" y2="3"></line>
                           </svg>
                           <span></span></a>
-        <span class="text-muted text-sm no-link">- Tidak ada tautan -</span>
+        <button type="button" class="no-link" title="Poster ini belum bisa diklik pengunjung">Belum ada tautan, tambahkan</button>
       </td>
       <td>
         <select class="form-input placement-select" aria-label="Posisi poster">
@@ -271,6 +271,8 @@ import DashboardLayout from '../../../layouts/DashboardLayout.astro';
   .poster-thumb-wrap:hover .poster-thumb { opacity: 0.85; }
   .poster-title { display: block; font-weight: 500; color: var(--color-text-primary); }
   .poster-link { display: inline-flex; align-items: center; gap: 5px; max-width: 220px; color: var(--color-text-secondary); font-size: 12.5px; text-decoration: none; }
+  .no-link { padding: 6px 0; border: 0; background: none; color: #b45309; font: inherit; font-size: 12.5px; font-weight: 600; text-align: left; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+  :global(html.dark) .no-link { color: #fbbf24; }
   .poster-link span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .poster-link:hover { color: var(--color-text-primary); text-decoration: underline; }
   .status-badge { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 500; white-space: nowrap; color: var(--color-text-muted); }
@@ -370,8 +372,6 @@ import DashboardLayout from '../../../layouts/DashboardLayout.astro';
     .data-table tbody tr:has(td[colspan]) { display: block; }
     .poster-thumb-wrap { width: 96px; height: 64px; }
     .poster-link { max-width: 100%; }
-    .no-link { display: none; }
-    .data-table td:nth-child(3):not(:has(.poster-link)) { display: none; }
     .placement-select { width: 100% !important; min-width: 0; }
     .actions-cell { display: flex !important; justify-content: flex-end; gap: 4px; }
     .actions-cell > * + * { margin-left: 0; }
@@ -448,6 +448,12 @@ import DashboardLayout from '../../../layouts/DashboardLayout.astro';
   }
   const closeModal = () => modal.classList.remove('active');
 
+  /** "seniko.id" → "https://seniko.id": alamat sering ditempel tanpa https:// */
+  function targetUrl() {
+    const value = el('banner-target-url').value.trim();
+    return value && !/^(https?:\/\/|\/|mailto:|tel:)/i.test(value) ? `https://${value}` : value;
+  }
+
   function busy(text: string | null) {
     el('btn-save-text').textContent = text || 'Simpan Poster';
     btnSave.disabled = !!text;
@@ -481,7 +487,10 @@ import DashboardLayout from '../../../layouts/DashboardLayout.astro';
           (node.querySelector('.poster-link') as HTMLAnchorElement).href = safeHref(b.target_url);
           setText(node, '.poster-link span', b.target_url.replace(/^https?:\/\//, '').slice(0, 30));
           node.querySelector('.no-link')!.remove();
-        } else node.querySelector('.poster-link')!.remove();
+        } else {
+          node.querySelector('.poster-link')!.remove();
+          node.querySelector('.no-link')!.addEventListener('click', () => openModal(b));
+        }
         const placement = node.querySelector('.placement-select') as HTMLSelectElement;
         placement.value = b.placement || 'kanan';
         placement.addEventListener('change', async () => {
@@ -575,6 +584,12 @@ import DashboardLayout from '../../../layouts/DashboardLayout.astro';
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!images.length) return alert('Silakan unggah foto poster atau masukkan URL gambar!');
+    const link = targetUrl();
+    el('banner-target-url').value = link;
+    if (!link && !(await askConfirm({
+      title: 'Simpan tanpa tautan?', message: 'Poster tetap tampil, tetapi tidak membuka web apa pun saat diklik.',
+      confirmText: 'Simpan tanpa tautan', cancelText: 'Isi tautan', danger: false,
+    }))) return el('banner-target-url').focus();
     const title = el('banner-title').value.trim();
     const placement = el('banner-placement').value;
     const mobile = placement === 'header' || placement === 'konten' ? el('banner-image-mobile').value.trim() : '';
@@ -584,7 +599,7 @@ import DashboardLayout from '../../../layouts/DashboardLayout.astro';
         title,
         image_url: images[0],
         image_mobile_url: mobile,
-        target_url: el('banner-target-url').value.trim(),
+        target_url: link,
         is_active: el('banner-is-active').checked,
         start_at: el('banner-start').value,
         end_at: el('banner-end').value,
@@ -603,7 +618,7 @@ import DashboardLayout from '../../../layouts/DashboardLayout.astro';
         title: images.length > 1 ? `${title} ${n + 1}` : title,
         image_url: image,
         image_mobile_url: mobile,
-        target_url: el('banner-target-url').value.trim(),
+        target_url: link,
         is_active: el('banner-is-active').checked,
         start_at: el('banner-start').value,
         end_at: el('banner-end').value,

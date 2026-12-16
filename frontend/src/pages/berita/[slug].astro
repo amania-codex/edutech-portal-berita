@@ -723,6 +723,18 @@ const shortDate = (d: string) =>
   .article-body ul { list-style: disc; }
   .article-body ol { list-style: decimal; }
   .article-body li { margin-bottom: 8px; }
+  /* Angka penting: <ul class="sorotan"><li><strong>3,94</strong> IPK</li>…; tanpa gaya ini tetap terbaca sebagai daftar */
+  .article-main .article-body ul.sorotan {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: var(--space-5) var(--space-6);
+    margin: var(--space-6) 0;
+    padding: var(--space-5) 0;
+    border-block: 2px solid var(--color-accent);
+    list-style: none;
+  }
+  .article-body .sorotan li { margin: 0; font-size: var(--text-sm); line-height: 1.45; color: var(--color-text-secondary); }
+  .article-body .sorotan strong { display: block; font: 800 1.75rem/1.2 var(--font-heading); white-space: nowrap; }
   .article-body pre {
     background: #1e1e1e;
     color: #fff;

@@ -60,13 +60,15 @@ func Terms(text string) []string {
 
 var (
 	tagRe   = regexp.MustCompile(`(?s)<(script|style)[^>]*>.*?</(script|style)>|<[^>]+>`)
-	blockRe = regexp.MustCompile(`(?i)</(p|div|h[1-6]|li|blockquote|figcaption|tr)>|<br\s*/?>`)
+	capRe   = regexp.MustCompile(`(?is)<figcaption[^>]*>.*?</figcaption>`)
+	blockRe = regexp.MustCompile(`(?i)</(p|div|h[1-6]|li|blockquote|tr)>|<br\s*/?>`)
 	spaceRe = regexp.MustCompile(`[ \t\r\f\v]+`)
 )
 
 // PlainText mengubah HTML isi berita menjadi teks biasa; akhir paragraf menjadi baris baru.
+// Keterangan foto (figcaption) bukan isi berita, jadi tidak ikut.
 func PlainText(htmlText string) string {
-	s := blockRe.ReplaceAllString(htmlText, "\n")
+	s := blockRe.ReplaceAllString(capRe.ReplaceAllString(htmlText, "\n"), "\n")
 	s = tagRe.ReplaceAllString(s, " ")
 	s = html.UnescapeString(s)
 	s = spaceRe.ReplaceAllString(s, " ")

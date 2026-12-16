@@ -5,3 +5,4 @@ deploy/*.sh text eol=lf
 deploy/*.conf text eol=lf
 deploy/iklan/**/*.png binary
 deploy/iklan/**/*.jpg binary
+deploy/berita/**/*.jpg binary

@@ -391,7 +391,8 @@ try {
   const posterRow = `[...document.querySelectorAll('#banner-rows tr')].find((r) => r.textContent.includes(${js(`Poster Tengah ${run}`)}))`;
   await ev(`${posterRow}.querySelector('.btn-edit').click()`);
   check('poster: form ubah terisi', await until(`document.getElementById('banner-modal-title').textContent === 'Ubah Poster' && document.getElementById('banner-title').value === ${js(`Poster Tengah ${run}`)} && document.getElementById('preview-img').src.includes('/uploads/')`));
-  await fill('#banner-target-url', 'https://contoh.id/iklan-uji');
+  check('poster: tanpa tautan ditandai di daftar', (await ev(`${posterRow}.querySelector('.no-link')?.textContent.includes('Belum ada tautan')`)) === true);
+  await fill('#banner-target-url', 'contoh.id/iklan-uji'); // tanpa https:// → dilengkapi otomatis
   await submit('#banner-form');
   check('poster: tautan ditambahkan lewat Ubah', await until(`!document.getElementById('banner-modal').classList.contains('active') && ${posterRow}?.querySelector('.poster-link')?.href === 'https://contoh.id/iklan-uji'`) && await eventually('/', 'href="https://contoh.id/iklan-uji"'));
   check('situs: poster tampil di beranda', await eventually('/', `title="Poster Tengah ${run}"`));
